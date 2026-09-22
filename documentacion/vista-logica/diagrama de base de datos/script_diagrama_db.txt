@@ -1,0 +1,110 @@
+@startuml DiagramaCampania
+
+enum sexo_enum {
+  M
+  F
+}
+
+enum rango_edad_enum {
+  0-3
+  4-7
+  8-10
+}
+
+entity campania {
+  * id : INT8 <<PK>>
+  --
+  nombre : TEXT
+  * anio : INT2 <<unique>>
+  observaciones : TEXT
+  activa : BOOLEAN
+}
+
+entity junta_vecinal {
+  * id : INT8 <<PK>>
+  --
+  nombre : TEXT
+  territorio : TEXT
+  encargado_id : INT8 <<FK, unique>>
+}
+
+entity perfil_usuario {
+  * id : INT8 <<PK>>
+  --
+  usuario_id : <<FK, unique>>
+  nombre: TEXT
+}
+
+entity auth.users {
+  * id: INT8 <<PK>>
+  --
+  email: VARCHAR
+  role: VARCHAR
+  encrypted_password: VARCHAR
+}
+
+entity adulto_responsable {
+  * id : INT8 <<PK>>
+  --
+  * rut : VARCHAR(12) <<unique>>
+  nombre : TEXT
+  contacto : TEXT
+}
+
+
+
+entity beneficiario {
+  * id : INT8 <<PK>>
+  --
+  * rut : VARCHAR(12) <<unique>>
+  nombre : TEXT
+  edad : INT2
+  sexo : sexo_enum
+  junta_vecinal_id : INT8 <<FK>>
+  adulto_responsable_id : INT8 <<FK>>
+}
+
+
+
+entity tipo_regalo {
+  * id : IN8 <<PK>>
+  --
+  campania_id : INT8 <<FK>>
+  nombre : TEXT
+  precio : INT4
+  rango_edad : rango_edad_enum
+  sexo : CHAR(1)
+}
+
+entity inscripcion {
+  * id : INT8 <<PK>>
+  --
+  campania_id : INT8 <<FK, unique_together>>
+  beneficiario_id : INT8 <<FK, unique_together>>
+  fecha_inscripcion : TIMESTAMP
+  regalo_asignado_id : INT8 <<FK>>
+  entregado : BOOLEAN
+  fecha_hora_entrega : TIMESTAMP
+}
+
+note right of inscripcion
+  Un mismo beneficiario no puede
+  inscribirse dos veces en la
+  misma campaña.
+  UNIQUE (campania_id, beneficiario_id)
+end note
+
+' Relaciones
+junta_vecinal ||--o| perfil_usuario : encargado
+perfil_usuario ||--|| auth.users : usuario
+beneficiario }o--|| junta_vecinal : junta_vecinal
+beneficiario }o--|| adulto_responsable : adulto_responsable
+tipo_regalo }o--|| campania : campania
+inscripcion }o--|| campania : campania
+inscripcion }o--|| beneficiario : beneficiario
+inscripcion }o--o| tipo_regalo : regalo_asignado
+
+beneficiario::sexo ..> sexo_enum
+tipo_regalo::rango_edad .right.> rango_edad_enum
+
+@enduml
