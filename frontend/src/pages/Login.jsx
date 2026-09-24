@@ -1,0 +1,133 @@
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { supabase } from '../supabaseClient';
+import { useAuth } from '../context/AuthContext';
+
+export default function Login() {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loadingMsg, setLoadingMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+  
+  const navigate = useNavigate();
+  const { profile, session, loginAsDemo } = useAuth();
+
+  // Redirigir automáticamente según el rol cuando hay sesión activa
+  useEffect(() => {
+    if (session && profile) {
+      if (profile.rol === 'superadmin') {
+        navigate('/dashboard-superadmin');
+      } else if (profile.rol === 'admin') {
+        navigate('/dashboard-admin');
+      } else {
+        navigate('/dashboard-jjvv');
+      }
+    }
+  }, [session, profile, navigate]);
+
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    setLoadingMsg('Iniciando sesión...');
+    setErrorMsg('');
+
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+
+      if (error) {
+        setErrorMsg('Credenciales no válidas en Supabase. Puedes usar un acceso rápido de prueba abajo.');
+        setLoadingMsg('');
+      }
+    } catch (err) {
+      setErrorMsg('Error de conexión.');
+      setLoadingMsg('');
+    }
+  };
+
+  const handleDemoAccess = (rol, nombre) => {
+    loginAsDemo(rol, nombre);
+  };
+
+  return (
+    <div className="container py-5">
+      <div className="d-flex bg-white rounded-4 shadow overflow-hidden" style={{ minHeight: '520px', maxWidth: '1000px', margin: '0 auto' }}>
+        <div 
+          className="d-none d-md-block col-6 position-relative" 
+          style={{ background: 'url(https://images.unsplash.com/photo-1543881473-b31c90dc146e?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80) center center/cover' }}
+        >
+          <div className="position-absolute bottom-0 start-0 end-0 p-4 text-white" style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.85), transparent)' }}>
+            <h2 className="fw-bold">Municipalidad San Joaquín</h2>
+            <p className="mb-0">Portal de Gestión Navideña y entrega de regalos para la comunidad.</p>
+          </div>
+        </div>
+        
+        <div className="col-12 col-md-6 p-4 p-md-5 d-flex flex-column justify-content-center">
+          <h2 className="fw-bold mb-2 text-danger">Iniciar Sesión</h2>
+          <p className="text-secondary small mb-4">Ingresa con tus credenciales asignadas por la Municipalidad.</p>
+          
+          {errorMsg && <div className="alert alert-warning py-2 fs-6">{errorMsg}</div>}
+          
+          <form onSubmit={handleLogin} className="mb-4">
+            <div className="mb-3">
+              <label className="fw-bold text-secondary small mb-1">Correo Electrónico</label>
+              <input 
+                type="email" 
+                className="form-control form-control-lg bg-light" 
+                placeholder="usuario@sanjoaquin.cl" 
+                value={email}
+                onChange={e => setEmail(e.target.value)}
+                required
+              />
+            </div>
+            
+            <div className="mb-4">
+              <label className="fw-bold text-secondary small mb-1">Contraseña</label>
+              <input 
+                type="password" 
+                className="form-control form-control-lg bg-light" 
+                placeholder="••••••••" 
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                required
+              />
+            </div>
+            
+            <button type="submit" className="btn btn-danger-custom w-100 py-3 fs-5 fw-bold" disabled={loadingMsg !== ''}>
+              {loadingMsg || 'Entrar al Sistema'}
+            </button>
+          </form>
+
+          {/* Accesos Rápidos de Prueba por Rol */}
+          <div className="border-top pt-3">
+            <small className="fw-bold text-uppercase text-muted d-block mb-2">Accesos Rápidos por Rol:</small>
+            <div className="d-flex flex-wrap gap-2">
+              <button 
+                type="button" 
+                className="btn btn-sm btn-outline-danger rounded-pill fw-bold"
+                onClick={() => handleDemoAccess('superadmin', 'Super Admin Municipal')}
+              >
+                👑 Super Admin
+              </button>
+              <button 
+                type="button" 
+                className="btn btn-sm btn-outline-primary rounded-pill fw-bold"
+                onClick={() => handleDemoAccess('admin', 'Admin Municipal Pedro')}
+              >
+                🏢 Admin Municipal
+              </button>
+              <button 
+                type="button" 
+                className="btn btn-sm btn-outline-success rounded-pill fw-bold"
+                onClick={() => handleDemoAccess('jjvv', 'Jefe JJVV Sector 1')}
+              >
+                🏠 Jefe JJVV
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
