@@ -159,7 +159,7 @@ export default function FormularioNiño({ onSuccess }) {
           if (errCreateAdulto.code === '42501') {
             setStatus({
               loading: false,
-              error: `🔒 Error de Permisos en Supabase (RLS Policy 42501): La tabla "adulto_responsable" tiene activada la seguridad RLS. Por favor ejecuta el script de permisos en Supabase SQL Editor.`,
+              error: ` Error de Permisos en Supabase (RLS Policy 42501): La tabla "adulto_responsable" tiene activada la seguridad RLS. Por favor ejecuta el script de permisos en Supabase SQL Editor.`,
               success: ''
             });
             return;
