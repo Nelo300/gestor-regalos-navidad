@@ -1,0 +1,291 @@
+Historia 1 ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+
+@startuml
+title HU-01: Creación de nueva campaña
+autonumber
+
+actor Administrador as Admin
+boundary UI_React as UI
+control API_Supabase as Backend
+database BD_Supabase as DB
+
+Admin -> UI: Clic en "Nueva Campaña"
+UI -> Backend: crearCampana(añoActual)
+Backend -> DB: buscarCampanaPorAno(añoActual)
+
+alt Campaña ya existe (Escenario 2)
+    DB --> Backend: Retorna true (existe)
+    Backend --> UI: Error: Campaña en curso
+    UI --> Admin: Alerta "Ya hay una campaña en curso para este año"
+else No existe campaña (Escenario 1)
+    DB --> Backend: Retorna false (no existe)
+    Backend -> DB: insertarCampana(datos)
+    DB --> Backend: Confirmación OK
+    Backend -> Backend: Habilitar encargados (Actualizar permisos)
+    Backend --> UI: Respuesta Exitosa
+    UI --> Admin: Confirmación de campaña creada
+end
+@enduml
+
+Historia 2 ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+
+@startuml
+title HU-02: Inscripción de Niño
+autonumber
+
+actor Encargado
+boundary UI_React as UI
+control API_Supabase as Backend
+database BD_Supabase as DB
+
+Encargado -> UI: Ingresa datos y pulsa "Inscribir"
+UI -> Backend: registrarInscripcion(datosNino, datosAdulto)
+
+alt Datos Inválidos (Escenario 2)
+    Backend --> UI: Error de validación (RUT/Edad incorrecta)
+    UI --> Encargado: Alerta "Los datos ingresados no son válidos"
+else Datos Válidos
+    Backend -> DB: verificarInscripcionPrevia(rutNino, idCampana)
+    
+    alt Inscripción duplicada (Escenario 3)
+        DB --> Backend: Retorna datos previos (fecha, adulto)
+        Backend --> UI: Error de duplicidad
+        UI --> Encargado: Alerta "Este niño ya fue inscrito" + Datos
+    else Inscripción exitosa (Escenario 1)
+        DB --> Backend: Retorna null (no existe)
+        Backend -> DB: guardarInscripcion(datos)
+        DB --> Backend: Confirmación OK
+        Backend --> UI: Respuesta Exitosa
+        UI --> Encargado: Confirmación de inscripción
+    end
+end
+@enduml
+
+Historia 3 ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+
+@startuml
+title HU-03: Selección de juguetes
+autonumber
+
+actor Administrador as Admin
+boundary UI_React as UI
+control API_Supabase as Backend
+database BD_Supabase as DB
+
+Admin -> UI: Ingresa tipos de juguetes para rangos/sexo
+
+alt Selección < 6 tipos (Escenario 2)
+    UI -> UI: Validación frontend detecta < 6 tipos
+    UI --> Admin: Alerta "¿Quieres continuar?" (Asignar mismo juguete a varios)
+    Admin -> UI: Confirma continuar
+end
+
+Admin -> UI: Pulsa "Guardar Selección"
+UI -> Backend: procesarSeleccionJuguetes(listaJuguetes)
+
+Backend -> DB: obtenerTotalesInscritos()
+DB --> Backend: Retorna totales por edad y sexo
+
+Backend -> Backend: calcularCostesYCantidades()
+
+Backend -> DB: guardarResultadosYPresupuesto(datosPresupuesto)
+DB --> Backend: Confirmación OK
+
+Backend --> UI: Resumen de cálculo
+UI --> Admin: Muestra cantidades necesarias y costes (Escenario 1)
+@enduml
+
+
+Historia 4 ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+
+@startuml
+title HU-04: Descarga de datos
+autonumber
+
+actor Administrador as Admin
+boundary UI_React as UI
+control API_Supabase as Backend
+database BD_Supabase as DB
+
+Admin -> UI: Solicita descarga de datos
+UI -> Backend: generarReporteExcel()
+
+Backend -> DB: obtenerTodosLosDatosCampaña()
+DB --> Backend: Retorna lista de datos
+
+Backend -> Backend: formatearDatosAExcel()
+Backend --> UI: Archivo .xlsx generado
+
+UI --> Admin: Descarga el archivo .xlsx en el dispositivo
+@enduml
+
+Historia 5 ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+
+@startuml
+title HU-05: Ingreso de datos manuales (Carga masiva .xlsx)
+autonumber
+
+actor Administrador as Admin
+boundary UI_React as UI
+control API_Supabase as Backend
+database BD_Supabase as DB
+
+Admin -> UI: Sube archivo .xlsx y solicita carga
+UI -> Backend: procesarArchivoExcel(archivo)
+Backend -> Backend: extraerFilasDelArchivo()
+
+Backend -> DB: validarRutsYEdadesEnBloque(filas)
+alt Datos inválidos (Escenario 2)
+    DB --> Backend: Lista de inscripciones inválidas
+    Backend --> UI: Error: Validación fallida
+    UI --> Admin: Alerta "Algunas inscripciones no son válidas" + Detalles
+else Datos válidos
+    Backend -> DB: verificarDuplicadosMasivos(filas)
+    alt Inscripciones duplicadas (Escenario 3)
+        DB --> Backend: Lista de duplicados (fecha, responsable)
+        Backend --> UI: Error: Duplicidad encontrada
+        UI --> Admin: Alerta "Algunas inscripciones corresponden a niños ya inscritos" + Detalles
+    else Ingreso exitoso (Escenario 1)
+        DB --> Backend: Ningún duplicado encontrado
+        Backend -> DB: guardarInscripcionesMasivas(filas)
+        DB --> Backend: Confirmación de guardado OK
+        Backend --> UI: Respuesta Exitosa
+        UI --> Admin: Alerta de carga exitosa
+    end
+end
+@enduml
+
+Historia 6 ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+
+@startuml
+title HU-06: Entrega de juguetes
+autonumber
+
+actor EncargadoJJVV as Encargado
+boundary UI_React as UI
+control API_Supabase as Backend
+database BD_Supabase as DB
+
+Encargado -> UI: Registra entrega (RUT del niño)
+UI -> Backend: registrarEntrega(rutNino)
+
+Backend -> DB: consultarEstadoInscripcion(rutNino)
+DB --> Backend: Retorna datos del niño
+
+alt Problema en la entrega (Escenario 2)
+    Backend -> Backend: verifica estado (No inscrito o ya entregado)
+    Backend --> UI: Error de validación
+    UI --> Encargado: Alerta "El niño no está inscrito o ya recibió el juguete"
+else Entrega exitosa (Escenario 1)
+    Backend -> DB: actualizarEstadoEntrega(rutNino, entregado=true)
+    DB --> Backend: Confirmación OK
+    Backend --> UI: Respuesta Exitosa
+    UI --> Encargado: Confirmación de entrega registrada exitosamente
+end
+@enduml
+
+Historia 7 ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+
+@startuml
+title HU-07: Consulta de información
+autonumber
+
+actor Administrador as Admin
+boundary UI_React as UI
+control API_Supabase as Backend
+database BD_Supabase as DB
+
+Admin -> UI: Selecciona una campaña
+UI -> Backend: obtenerResumenCampaña(idCampaña)
+
+Backend -> DB: consultarInscripciones()
+DB --> Backend: Total de inscripciones
+
+Backend -> DB: verificarEstadoJuguetes()
+alt Juguetes aún no seleccionados (Escenario 3)
+    DB --> Backend: Sin datos de juguetes
+    Backend --> UI: Datos (Solo inscripciones)
+    UI --> Admin: Muestra solo información de inscripciones
+else Juguetes seleccionados
+    DB --> Backend: Datos y costes de juguetes
+    Backend -> DB: verificarEstadoEntregas()
+    
+    alt Entregas no iniciadas (Escenario 2)
+        DB --> Backend: Entregas = 0
+        Backend --> UI: Datos (Inscripciones, juguetes, costes)
+        UI --> Admin: Muestra inscripciones, juguetes y costes
+    else Consulta exitosa y completa (Escenario 1)
+        DB --> Backend: Total entregas y sobrantes
+        Backend --> UI: Datos Completos (Inscripciones, juguetes, entregas, sobrantes, costes)
+        UI --> Admin: Muestra panel completo de información
+    end
+end
+@enduml
+
+Historia 8 ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+
+@startuml
+title HU-08: Finalización de la campaña
+autonumber
+
+actor Administrador as Admin
+boundary UI_React as UI
+control API_Supabase as Backend
+database BD_Supabase as DB
+
+Admin -> UI: Pulsa "Finalizar campaña actual"
+UI -> Backend: finalizarCampaña()
+
+Backend -> DB: cerrarNuevasOperaciones()
+note right of DB: Bloquea inscripciones\ny entregas
+DB --> Backend: Operaciones bloqueadas
+
+Backend -> Backend: calcularResultadosFinales()
+
+Backend -> DB: guardarResultadosYEstado(estado="Finalizada")
+DB --> Backend: Confirmación OK
+
+Backend -> Backend: habilitarNuevaCampaña()
+
+Backend --> UI: Respuesta Exitosa
+UI --> Admin: Muestra resultados finales e inicio habilitado
+@enduml
+
+Historia 9 ——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+
+
+@startuml
+title HU-09: Registro de encargado JJVV
+autonumber
+
+actor Administrador as Admin
+actor EncargadoJJVV as Encargado
+boundary UI_React as UI
+control API_Supabase as Backend
+database BD_Supabase as DB
+
+== Fase 1: Creación de la cuenta ==
+Admin -> UI: Ingresa datos del nuevo Encargado
+UI -> Backend: crearCuentaEncargado(datos)
+Backend -> DB: guardarUsuario(rol=Encargado, estado=PendienteClave)
+DB --> Backend: Confirmación OK
+Backend --> UI: Respuesta Exitosa
+UI --> Admin: Confirmación de registro exitoso
+
+== Fase 2: Primer acceso del Encargado ==
+Encargado -> UI: Inicia sesión por primera vez
+UI -> Backend: autenticar(usuario, claveTemporal)
+Backend -> DB: verificarUsuarioYEstado()
+DB --> Backend: Valido, estado=PendienteClave
+
+Backend --> UI: Requiere cambio de contraseña
+UI --> Encargado: Pantalla "Ingresa tu nueva contraseña"
+
+Encargado -> UI: Ingresa nueva contraseña
+UI -> Backend: actualizarContraseña(nuevaClave)
+Backend -> DB: guardarNuevaClaveYActivar()
+DB --> Backend: Confirmación OK
+
+Backend --> UI: Cuenta activada
+UI --> Encargado: Redirige al panel principal
+@enduml
