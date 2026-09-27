@@ -121,7 +121,7 @@ export default function FormularioNiño({ onSuccess }) {
       if (!errCheckNiño && existingChildren && existingChildren.length > 0) {
         setStatus({
           loading: false,
-          error: `⚠️ El niño/a con RUT ${ninoRut} (${existingChildren[0].nombre}) ya se encuentra inscrito/a en la base de datos de Supabase. No se permiten registros duplicados.`,
+          error: `⚠️ El niño/a con RUT ${ninoRut} (${existingChildren[0].nombre}) ya se encuentra inscrito/a. No se permiten registros duplicados.`,
           success: ''
         });
         return;
@@ -155,11 +155,11 @@ export default function FormularioNiño({ onSuccess }) {
           .select();
 
         if (errCreateAdulto) {
-          console.error("Error al crear adulto en Supabase:", errCreateAdulto);
+          console.error("Error al crear adulto:", errCreateAdulto);
           if (errCreateAdulto.code === '42501') {
             setStatus({
               loading: false,
-              error: ` Error de Permisos en Supabase (RLS Policy 42501): La tabla "adulto_responsable" tiene activada la seguridad RLS. Por favor ejecuta el script de permisos en Supabase SQL Editor.`,
+              error: ` Error de Permisos.`,
               success: ''
             });
             return;
@@ -173,7 +173,7 @@ export default function FormularioNiño({ onSuccess }) {
           if (reCheckAdult && reCheckAdult.length > 0) {
             adultoId = reCheckAdult[0].id;
           } else {
-            throw new Error(`Error al registrar adulto responsable en Supabase: ${errCreateAdulto.message}`);
+            throw new Error(`Error al registrar adulto responsable ${errCreateAdulto.message}`);
           }
         } else if (newAdult && newAdult.length > 0) {
           adultoId = newAdult[0].id;
@@ -202,11 +202,11 @@ export default function FormularioNiño({ onSuccess }) {
         .select();
 
       if (errNiño) {
-        console.error("Error al insertar beneficiario en Supabase:", errNiño);
+        console.error("Error al insertar beneficiario:", errNiño);
         if (errNiño.code === '42501') {
           setStatus({
             loading: false,
-            error: `🔒 Error de Permisos en Supabase (RLS Policy 42501): La tabla "beneficiario" bloquea inserciones públicas. Por favor ejecuta el script de desactivación de RLS en Supabase SQL Editor.`,
+            error: `🔒 Error de Permisos.`,
             success: ''
           });
           return;
@@ -214,12 +214,12 @@ export default function FormularioNiño({ onSuccess }) {
         if (errNiño.code === '23505' || errNiño.message?.includes('unique') || errNiño.message?.includes('duplicate')) {
           setStatus({
             loading: false,
-            error: `⚠️ El niño/a con RUT ${ninoRut} ya está registrado/a en la base de datos de Supabase.`,
+            error: `⚠️ El niño/a con RUT ${ninoRut} ya está registrado/a en la base de datos.`,
             success: ''
           });
           return;
         }
-        throw new Error(`Error al guardar niño/a en Supabase: ${errNiño.message}`);
+        throw new Error(`Error al guardar niño/a: ${errNiño.message}`);
       }
 
       const nuevoNiñoId = dataNiño && dataNiño.length > 0 ? dataNiño[0].id : null;
@@ -240,7 +240,7 @@ export default function FormularioNiño({ onSuccess }) {
           }]);
 
         if (errInscripcion) {
-          console.warn("Advertencia al vincular inscripción en Supabase:", errInscripcion);
+          console.warn("Advertencia al vincular inscripción:", errInscripcion);
         }
       }
 
@@ -271,7 +271,7 @@ export default function FormularioNiño({ onSuccess }) {
       setStatus({
         loading: false,
         error: '',
-        success: '✅ ¡Niño/a e Inscripción guardados exitosamente en la base de datos de Supabase!'
+        success: '✅ ¡Niño/a e Inscripción guardados exitosamente en la base de datos!'
       });
 
       // Limpiar campos del niño conservando la junta vecinal y campaña seleccionadas
@@ -292,7 +292,7 @@ export default function FormularioNiño({ onSuccess }) {
       console.error("Error al registrar:", err);
       setStatus({
         loading: false,
-        error: `❌ Error al guardar en Supabase: ${err.message || 'Verifica la conexión a la base de datos.'}`,
+        error: `❌ Error al guardar: ${err.message || 'Verifica la conexión a la base de datos.'}`,
         success: ''
       });
     }

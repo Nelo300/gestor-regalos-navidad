@@ -78,7 +78,7 @@ export default function GestionJJVV() {
         if (errInsert.code === '42501') {
           setMsg({
             type: 'danger',
-            text: `🔒 Error de Permisos RLS (42501): La tabla "junta_vecinal" en Supabase requiere desactivar RLS en el SQL Editor.`
+            text: `🔒 Error de Permisos.`
           });
           return;
         }
@@ -96,12 +96,12 @@ export default function GestionJJVV() {
       setJuntas(updated);
       localStorage.setItem('jjvv_locales', JSON.stringify(updated));
 
-      setMsg({ type: 'success', text: '✅ ¡Junta Vecinal registrada exitosamente en la base de datos de Supabase!' });
+      setMsg({ type: 'success', text: '✅ ¡Junta Vecinal registrada exitosamente!' });
       setFormData({ nombre: '', territorio: '', encargado: '' });
 
     } catch (err) {
       console.error("Error al crear JJVV:", err);
-      setMsg({ type: 'danger', text: `❌ Error al guardar en Supabase: ${err.message || 'Verifica la conexión.'}` });
+      setMsg({ type: 'danger', text: `❌ Error al guardar: ${err.message || 'Verifica la conexión.'}` });
     }
   };
 

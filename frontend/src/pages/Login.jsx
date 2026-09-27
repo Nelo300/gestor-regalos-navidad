@@ -37,7 +37,7 @@ export default function Login() {
       });
 
       if (error) {
-        setErrorMsg('Credenciales no válidas en Supabase. Puedes usar un acceso rápido de prueba abajo.');
+        setErrorMsg('Credenciales no válidas. Puedes usar un acceso rápido de prueba abajo.');
         setLoadingMsg('');
       }
     } catch (err) {

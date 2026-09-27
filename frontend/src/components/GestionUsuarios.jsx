@@ -85,13 +85,13 @@ export default function GestionUsuarios() {
 
       if (authError) {
         if (authError.message?.includes('already registered')) {
-          setStatus({ type: 'warning', text: `⚠️ El correo ${emailTrim} ya se encuentra registrado en Supabase Auth.` });
+          setStatus({ type: 'warning', text: `⚠️ El correo ${emailTrim} ya se encuentra registrado.` });
           return;
         }
         if (authError.message?.includes('rate limit') || authError.status === 429) {
           setStatus({
             type: 'warning',
-            text: `⚠️ Límite de envíos de email alcanzado en Supabase Auth. Para desactivarlo y crear usuarios ilimitados: Ve a tu panel de Supabase -> Authentication -> Providers -> Email y desactiva la opción "Confirm email".`
+            text: `⚠️ Límite de envíos de email alcanzado.`
           });
           return;
         }
@@ -111,11 +111,11 @@ export default function GestionUsuarios() {
           }]);
 
         if (errPerfil) {
-          console.error("Error al guardar perfil en Supabase:", errPerfil);
+          console.error("Error al guardar perfil:", errPerfil);
           if (errPerfil.code === '42501') {
             setStatus({
               type: 'danger',
-              text: `🔒 Error de Permisos RLS (42501): Se creó el usuario en Auth, pero la tabla "perfil_usuario" en Supabase requiere desactivar RLS en el SQL Editor.`
+              text: `🔒 Error de Permisos.`
             });
             return;
           }
@@ -137,7 +137,7 @@ export default function GestionUsuarios() {
       setUsuarios(updated);
       localStorage.setItem('usuarios_locales', JSON.stringify(updated));
 
-      setStatus({ type: 'success', text: `✅ Usuario (${formData.rol.toUpperCase()}) creado y registrado exitosamente en Supabase Auth!` });
+      setStatus({ type: 'success', text: `✅ Usuario (${formData.rol.toUpperCase()}) creado y registrado exitosamente!` });
       setFormData(prev => ({
         ...prev,
         nombre: '',
@@ -148,7 +148,7 @@ export default function GestionUsuarios() {
 
     } catch (err) {
       console.error("Error al crear usuario:", err);
-      setStatus({ type: 'danger', text: `❌ Error al registrar en Supabase: ${err.message || 'Verifica la contraseña (mínimo 6 caracteres).'}` });
+      setStatus({ type: 'danger', text: `❌ Error al registrar: ${err.message || 'Verifica la contraseña (mínimo 6 caracteres).'}` });
     }
   };
 

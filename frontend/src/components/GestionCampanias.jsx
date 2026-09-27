@@ -65,11 +65,11 @@ export default function GestionCampanias() {
       setCampanias(updated);
       localStorage.setItem('campanias_locales', JSON.stringify(updated));
 
-      setMsg({ type: 'success', text: '✅ ¡Campaña activada correctamente en Supabase! (Las demás campañas han sido desactivadas)' });
+      setMsg({ type: 'success', text: '✅ ¡Campaña activada correctamente! (Las demás campañas han sido desactivadas)' });
 
     } catch (err) {
       console.error("Error al activar campaña:", err);
-      setMsg({ type: 'danger', text: `❌ Error al activar en Supabase: ${err.message || 'Verifica los permisos RLS.'}` });
+      setMsg({ type: 'danger', text: `❌ Error al activar campaña: ${err.message || 'Verifica los permisos.'}` });
     }
   };
 
@@ -118,12 +118,12 @@ export default function GestionCampanias() {
         if (errInsert.code === '42501') {
           setMsg({
             type: 'danger',
-            text: `🔒 Error de Permisos RLS (42501): La tabla "campania" en Supabase requiere desactivar RLS en el SQL Editor.`
+            text: `🔒 Error de Permisos.`
           });
           return;
         }
         if (errInsert.code === '23505') {
-          setMsg({ type: 'warning', text: `⚠️ El año ${anioNum} ya se encuentra registrado para otra campaña en Supabase.` });
+          setMsg({ type: 'warning', text: `⚠️ El año ${anioNum} ya se encuentra registrado para otra campaña.` });
           return;
         }
         throw errInsert;
@@ -146,7 +146,7 @@ export default function GestionCampanias() {
       setCampanias(updatedCampanias);
       localStorage.setItem('campanias_locales', JSON.stringify(updatedCampanias));
 
-      setMsg({ type: 'success', text: '✅ ¡Campaña Navideña creada y guardada exitosamente en Supabase!' });
+      setMsg({ type: 'success', text: '✅ ¡Campaña Navideña creada y guardada exitosamente!' });
       setFormData({
         nombre: '',
         anio: new Date().getFullYear().toString(),
@@ -156,7 +156,7 @@ export default function GestionCampanias() {
 
     } catch (err) {
       console.error("Error al crear campaña:", err);
-      setMsg({ type: 'danger', text: `❌ Error al guardar en Supabase: ${err.message || 'Verifica la conexión.'}` });
+      setMsg({ type: 'danger', text: `❌ Error al guardar: ${err.message || 'Verifica la conexión.'}` });
     }
   };
 
