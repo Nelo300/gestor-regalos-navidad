@@ -70,7 +70,6 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false }) {
     const nombreNiño = (b.nombre || '').toLowerCase();
     const nombreAdulto = (b.adulto_nombre || b.adulto_responsable?.nombre || '').toLowerCase();
     const rutAdulto = (b.adulto_rut || b.adulto_responsable?.rut || '').toLowerCase();
-
     return rutNiño.includes(search) || nombreNiño.includes(search) || nombreAdulto.includes(search) || rutAdulto.includes(search);
   });
 
@@ -131,7 +130,7 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false }) {
                         <td>
                           <strong className="text-dark">{item.adulto_nombre || item.adulto_responsable?.nombre || 'No registrado'}</strong>
                         </td>
-                        <td>{item.adulto_rut || item.adulto_responsable?.rut || '-'}</td>
+                        <td>{item.adulto_responsable?.rut || '-'}</td>
                         <td>{item.adulto_contacto || item.adulto_responsable?.contacto || '-'}</td>
                         <td>
                           <span className="badge bg-danger">{item.nombre} ({item.rut})</span>
@@ -154,7 +153,7 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false }) {
                         </td>
                         <td>
                           <span className="badge bg-secondary">
-                            {item.junta_vecinal || item.junta_vecinal?.nombre || 'JJVV San Joaquín'}
+                            {item.junta_vecinal?.nombre || 'JJVV San Joaquín'}
                           </span>
                         </td>
                       </>
