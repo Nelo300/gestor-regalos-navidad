@@ -132,7 +132,7 @@ export default function FormularioNiño({ onSuccess }) {
       if (error instanceof FunctionsHttpError) {
         const status = error.context.status
         const body = await error.context.json().catch(() => null)
-        
+
         if (
           status === 403 &&
           body?.error === 'beneficiario_already_enrolled'
@@ -185,22 +185,24 @@ export default function FormularioNiño({ onSuccess }) {
           error: '',
           success: '✅ ¡Niño/a e Inscripción guardados exitosamente en la base de datos!'
         });
+
+
+
+        // Limpiar campos del niño conservando la junta vecinal y campaña seleccionadas
+        setFormData(prev => ({
+          ...prev,
+          rut: '',
+          nombre: '',
+          edad: '',
+          sexo: 'M',
+          adulto_rut: '',
+          adulto_nombre: '',
+          adulto_contacto: ''
+        }));
+
+        if (onSuccess) onSuccess();
+        return;
       }
-
-      // Limpiar campos del niño conservando la junta vecinal y campaña seleccionadas
-      setFormData(prev => ({
-        ...prev,
-        rut: '',
-        nombre: '',
-        edad: '',
-        sexo: 'M',
-        adulto_rut: '',
-        adulto_nombre: '',
-        adulto_contacto: ''
-      }));
-
-      if (onSuccess) onSuccess();
-
     } catch (err) {
       console.error("Error al registrar:", err);
       setStatus({
