@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabaseClient';
+import { FunctionsFetchError, FunctionsHttpError, FunctionsRelayError } from '@supabase/supabase-js'
 
 export default function FormularioNiño({ onSuccess }) {
   const [formData, setFormData] = useState({
@@ -112,167 +113,79 @@ export default function FormularioNiño({ onSuccess }) {
     }
 
     try {
-      // 1. VERIFICACIÓN DE DUPLICIDAD DEL NIÑO/A ÚNICAMENTE EN SUPABASE
-      const { data: existingChildren, error: errCheckNiño } = await supabase
-        .from('beneficiario')
-        .select('id, rut, nombre')
-        .eq('rut', ninoRut);
 
-      if (!errCheckNiño && existingChildren && existingChildren.length > 0) {
-        setStatus({
-          loading: false,
-          error: `⚠️ El niño/a con RUT ${ninoRut} (${existingChildren[0].nombre}) ya se encuentra inscrito/a. No se permiten registros duplicados.`,
-          success: ''
-        });
-        return;
-      }
-
-      // 2. GESTIÓN DEL ADULTO RESPONSABLE (RELACIÓN 1:M EN SUPABASE)
-      let adultoId = null;
-
-      // Buscar si el adulto ya existe en Supabase por RUT
-      const { data: existingAdults, error: errCheckAdulto } = await supabase
-        .from('adulto_responsable')
-        .select('id, nombre, contacto')
-        .eq('rut', adultoRut);
-
-      if (!errCheckAdulto && existingAdults && existingAdults.length > 0) {
-        // Adulto ya existe: Reutilizamos su ID y actualizamos sus datos si se modificaron
-        adultoId = existingAdults[0].id;
-        await supabase
-          .from('adulto_responsable')
-          .update({ nombre: adultoNombre, contacto: adultoContacto })
-          .eq('id', adultoId);
-      } else {
-        // Adulto no existe: Crear nuevo registro en la tabla adulto_responsable
-        const { data: newAdult, error: errCreateAdulto } = await supabase
-          .from('adulto_responsable')
-          .insert([{
-            rut: adultoRut,
-            nombre: adultoNombre,
-            contacto: adultoContacto
-          }])
-          .select();
-
-        if (errCreateAdulto) {
-          console.error("Error al crear adulto:", errCreateAdulto);
-          if (errCreateAdulto.code === '42501') {
-            setStatus({
-              loading: false,
-              error: ` Error de Permisos.`,
-              success: ''
-            });
-            return;
-          }
-          // Intentar recuperación por si hubo una colisión de RUT
-          const { data: reCheckAdult } = await supabase
-            .from('adulto_responsable')
-            .select('id')
-            .eq('rut', adultoRut);
-
-          if (reCheckAdult && reCheckAdult.length > 0) {
-            adultoId = reCheckAdult[0].id;
-          } else {
-            throw new Error(`Error al registrar adulto responsable ${errCreateAdulto.message}`);
-          }
-        } else if (newAdult && newAdult.length > 0) {
-          adultoId = newAdult[0].id;
+      const payload = {
+        "adulto_responsable": {
+          "rut": adultoRut,
+          "nombre": adultoNombre,
+          "contacto": adultoContacto
+        },
+        "beneficiario": {
+          "rut": ninoRut,
+          "nombre": ninoNombre,
+          "edad": ninoEdad,
+          "sexo": ninoSexo
         }
       }
+      const { data, error } = await supabase.functions.invoke('crear-inscripcion', { body: JSON.stringify(payload) });
 
-      // 3. REGISTRAR BENEFICIARIO (NIÑO/A) EN SUPABASE
-      // Se valida que la Junta Vecinal exista en la DB para no violar la Foreign Key
-      const selectedJunta = juntas.find(j => String(j.id) === String(formData.junta_vecinal_id));
-      const juntaIdPayload = (selectedJunta && selectedJunta.isFromDB)
-        ? (!isNaN(Number(formData.junta_vecinal_id)) ? parseInt(formData.junta_vecinal_id, 10) : formData.junta_vecinal_id)
-        : null;
-
-      const beneficiarioPayload = {
-        rut: ninoRut,
-        nombre: ninoNombre,
-        edad: ninoEdad,
-        sexo: ninoSexo,
-        junta_vecinal: juntaIdPayload,
-        adulto_responsable: adultoId
-      };
-
-      const { data: dataNiño, error: errNiño } = await supabase
-        .from('beneficiario')
-        .insert([beneficiarioPayload])
-        .select();
-
-      if (errNiño) {
-        console.error("Error al insertar beneficiario:", errNiño);
-        if (errNiño.code === '42501') {
-          setStatus({
-            loading: false,
-            error: `🔒 Error de Permisos.`,
-            success: ''
-          });
-          return;
-        }
-        if (errNiño.code === '23505' || errNiño.message?.includes('unique') || errNiño.message?.includes('duplicate')) {
+      if (error instanceof FunctionsHttpError) {
+        const status = error.context.status
+        const body = await error.context.json().catch(() => null)
+        
+        if (
+          status === 403 &&
+          body?.error === 'beneficiario_already_enrolled'
+        ) {
           setStatus({
             loading: false,
             error: `⚠️ El niño/a con RUT ${ninoRut} ya está registrado/a en la base de datos.`,
             success: ''
           });
           return;
+        } else if (
+          status === 403 &&
+          body?.error === 'no_active_campania'
+        ) {
+          setStatus({
+            loading: false,
+            error: `No hay campaña activa donde inscribir beneficiarios.`,
+            success: ''
+          });
+          return;
+        } else {
+          console.error('Edge Function HTTP error:', status, body)
+          setStatus({
+            loading: false,
+            error: `Ocurrió un error, intentalo mas tarde.`,
+            success: ''
+          });
+          return;
         }
-        throw new Error(`Error al guardar niño/a: ${errNiño.message}`);
+
+      } else if (error instanceof FunctionsRelayError) {
+        console.error('Supabase relay error:', error)
+        setStatus({
+          loading: false,
+          error: `No se pudo contactar el servicio. Inténtalo de nuevo.`,
+          success: ''
+        });
+        return
+      } else if (error instanceof FunctionsFetchError) {
+        console.error('Function fetch error:', error)
+        setStatus({
+          loading: false,
+          error: `No se pudo conectar. Revisa tu conexión e inténtalo de nuevo.`,
+          success: ''
+        });
+        return
+      } else {
+        setStatus({
+          loading: false,
+          error: '',
+          success: '✅ ¡Niño/a e Inscripción guardados exitosamente en la base de datos!'
+        });
       }
-
-      const nuevoNiñoId = dataNiño && dataNiño.length > 0 ? dataNiño[0].id : null;
-
-      // 4. REGISTRAR INSCRIPCIÓN EN CAMPAÑA EN SUPABASE
-      const selectedCampania = campanias.find(c => String(c.id) === String(formData.campania_id));
-      if (nuevoNiñoId && selectedCampania && selectedCampania.isFromDB) {
-        const campaniaIdPayload = !isNaN(Number(formData.campania_id))
-          ? parseInt(formData.campania_id, 10)
-          : formData.campania_id;
-
-        const { error: errInscripcion } = await supabase
-          .from('inscripcion')
-          .insert([{
-            campania: campaniaIdPayload,
-            beneficiario: nuevoNiñoId,
-            fecha_inscripcion: new Date().toISOString()
-          }]);
-
-        if (errInscripcion) {
-          console.warn("Advertencia al vincular inscripción:", errInscripcion);
-        }
-      }
-
-      // 5. RESPALDO LOCAL EN LOCALSTORAGE (SOLO TRAS ÉXITO EN SUPABASE)
-      const localBeneficiarios = JSON.parse(localStorage.getItem('beneficiarios_locales') || '[]');
-      const newLocalRecord = {
-        id: nuevoNiñoId || Date.now(),
-        rut: ninoRut,
-        nombre: ninoNombre,
-        edad: ninoEdad,
-        sexo: ninoSexo,
-        adulto_rut: adultoRut,
-        adulto_nombre: adultoNombre,
-        adulto_contacto: adultoContacto,
-        adulto_responsable: {
-          id: adultoId,
-          rut: adultoRut,
-          nombre: adultoNombre,
-          contacto: adultoContacto
-        },
-        junta_vecinal: juntas.find(j => String(j.id) === String(formData.junta_vecinal_id))?.nombre || 'Junta Vecinal',
-        campania: campanias.find(c => String(c.id) === String(formData.campania_id))?.nombre || 'Campaña 2026'
-      };
-
-      localBeneficiarios.unshift(newLocalRecord);
-      localStorage.setItem('beneficiarios_locales', JSON.stringify(localBeneficiarios));
-
-      setStatus({
-        loading: false,
-        error: '',
-        success: '✅ ¡Niño/a e Inscripción guardados exitosamente en la base de datos!'
-      });
 
       // Limpiar campos del niño conservando la junta vecinal y campaña seleccionadas
       setFormData(prev => ({
