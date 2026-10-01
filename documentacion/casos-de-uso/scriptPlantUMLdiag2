@@ -1,0 +1,62 @@
+@startuml
+left to right direction
+
+' =========================
+' ACTORES
+' =========================
+actor Usuario
+actor Admin
+actor "Encargado\n(JJVV / Jardín)" as Encargado
+
+' =========================
+' HERENCIA DE ACTORES
+' =========================
+Admin --|> Usuario
+Encargado --|> Usuario
+
+rectangle "Sistema de campaña navideña de juguetes" {
+
+    ' =========================
+    ' CASOS DE USO DEL USUARIO
+    ' =========================
+    usecase "Iniciar sesión" as UC1
+    usecase "Cerrar sesión" as UC2
+    usecase "Realizar inscripción" as UC3
+
+    ' =========================
+    ' CASOS DE USO DEL ADMIN
+    ' =========================
+    usecase "Seleccionar tipos de juguete" as UC4
+    usecase "Crear nueva campaña" as UC5
+    usecase "Finalizar campaña" as UC6
+    usecase "Consultar información de campaña" as UC7
+    usecase "Descargar datos del sistema" as UC8
+
+    ' =========================
+    ' CASO DE USO DEL ENCARGADO
+    ' =========================
+    usecase "Confirmar entrega de juguete" as UC9
+}
+
+' =========================
+' RELACIONES DEL USUARIO
+' =========================
+Usuario --> UC1
+Usuario --> UC2
+Usuario --> UC3
+
+' =========================
+' RELACIONES DEL ADMIN
+' =========================
+Admin --> UC4
+Admin --> UC5
+Admin --> UC6
+Admin --> UC7
+Admin --> UC8
+
+' =========================
+' RELACIÓN DEL ENCARGADO
+' =========================
+Encargado --> UC9
+
+@enduml
