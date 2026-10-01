@@ -1,16 +1,5 @@
 @startuml DiagramaCampania
 
-enum sexo_enum {
-  M
-  F
-}
-
-enum rango_edad_enum {
-  0-3
-  4-7
-  8-10
-}
-
 entity campania {
   * id : INT8 <<PK>>
   --
@@ -51,8 +40,6 @@ entity adulto_responsable {
   contacto : TEXT
 }
 
-
-
 entity beneficiario {
   * id : INT8 <<PK>>
   --
@@ -64,7 +51,12 @@ entity beneficiario {
   adulto_responsable_id : INT8 <<FK>>
 }
 
-
+note left of beneficiario
+enum sexo_enum {
+  M
+  F
+}
+end note
 
 entity tipo_regalo {
   * id : IN8 <<PK>>
@@ -75,6 +67,13 @@ entity tipo_regalo {
   rango_edad : rango_edad_enum
   sexo : CHAR(1)
 }
+
+note right of tipo_regalo
+rango_edad_enum
+0-3
+4-7
+8-10
+end note
 
 entity inscripcion {
   * id : INT8 <<PK>>
@@ -96,15 +95,12 @@ end note
 
 ' Relaciones
 junta_vecinal ||--o| perfil_usuario : encargado
-perfil_usuario ||--|| auth.users : usuario
+perfil_usuario ||-right-|| auth.users : usuario
 beneficiario }o--|| junta_vecinal : junta_vecinal
 beneficiario }o--|| adulto_responsable : adulto_responsable
 tipo_regalo }o--|| campania : campania
 inscripcion }o--|| campania : campania
 inscripcion }o--|| beneficiario : beneficiario
 inscripcion }o--o| tipo_regalo : regalo_asignado
-
-beneficiario::sexo ..> sexo_enum
-tipo_regalo::rango_edad .right.> rango_edad_enum
 
 @enduml
