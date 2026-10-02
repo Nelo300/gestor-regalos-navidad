@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import FormularioNiño from '../components/FormularioNiño';
 import TablaBeneficiarios from '../components/TablaBeneficiarios';
+import SearchBox from '../components/SearchBox';
 
 export default function DashboardJJVV() {
   const [activeView, setActiveView] = useState('nuevo_nino');
@@ -20,8 +21,8 @@ export default function DashboardJJVV() {
         <div className="col-lg-4">
           <div className="card shadow-sm border-0 glass mb-3">
             <div className="card-body p-4">
-              <h5 className="card-title fw-bold">Inscripción de Beneficiarios</h5>
-              <p className="card-text text-secondary small">Ingresar datos del niño/a y adulto responsable.</p>
+              <h5 className="card-title fw-bold">📋 Inscripción Paso a Paso</h5>
+              <p className="card-text text-secondary small">Ingreso por etapas: Datos del Niño y Datos del Tutor.</p>
               <button
                 className={`btn w-100 rounded-pill fw-bold ${activeView === 'nuevo_nino' ? 'btn-danger' : 'btn-outline-danger'}`}
                 onClick={() => setActiveView('nuevo_nino')}
@@ -33,8 +34,8 @@ export default function DashboardJJVV() {
 
           <div className="card shadow-sm border-0 glass mb-3">
             <div className="card-body p-4">
-              <h5 className="card-title fw-bold">🎁 Niños Inscritos</h5>
-              <p className="card-text text-secondary small">Ver la nómina completa de niños de tu sector.</p>
+              <h5 className="card-title fw-bold">🎁 Niños de mi Sector</h5>
+              <p className="card-text text-secondary small">Búsqueda manual de niños inscritos en tu Junta Vecinal.</p>
               <button
                 className={`btn w-100 rounded-pill fw-bold ${activeView === 'ninos' ? 'btn-dark' : 'btn-outline-dark'}`}
                 onClick={() => setActiveView('ninos')}
@@ -44,10 +45,10 @@ export default function DashboardJJVV() {
             </div>
           </div>
 
-          <div className="card shadow-sm border-0 glass">
+          <div className="card shadow-sm border-0 glass mb-3">
             <div className="card-body p-4">
               <h5 className="card-title fw-bold">👨‍👩‍👧 Adultos Responsables</h5>
-              <p className="card-text text-secondary small">Gestionar los padres o tutores a cargo.</p>
+              <p className="card-text text-secondary small">Nómina de tutores o padres a cargo en tu sector.</p>
               <button
                 className={`btn w-100 rounded-pill fw-bold ${activeView === 'adultos' ? 'btn-dark' : 'btn-outline-dark'}`}
                 onClick={() => setActiveView('adultos')}
@@ -56,23 +57,43 @@ export default function DashboardJJVV() {
               </button>
             </div>
           </div>
+
+          <div className="card shadow-sm border-0 glass">
+            <div className="card-body p-4">
+              <h5 className="card-title fw-bold">🔍 Consulta de Inscripción</h5>
+              <p className="card-text text-secondary small">Verificar estado de inscripción de un niño/a.</p>
+              <button
+                className={`btn w-100 rounded-pill fw-bold ${activeView === 'consulta' ? 'btn-primary' : 'btn-outline-primary'}`}
+                onClick={() => setActiveView('consulta')}
+              >
+                Consultar Estado
+              </button>
+            </div>
+          </div>
         </div>
 
         {/* Lado derecho: Área dinámica */}
         <div className="col-lg-8">
           {activeView === 'nuevo_nino' && (
-            <FormularioNiño onSuccess={() => setActiveView('ninos')} />
+            <FormularioNiño onViewList={() => setActiveView('ninos')} />
           )}
 
           {activeView === 'ninos' && (
-            <TablaBeneficiarios filterAdultsOnly={false} />
+            <TablaBeneficiarios filterAdultsOnly={false} onlyCurrentJJVV={true} />
           )}
 
           {activeView === 'adultos' && (
-            <TablaBeneficiarios filterAdultsOnly={true} />
+            <TablaBeneficiarios filterAdultsOnly={true} onlyCurrentJJVV={true} />
+          )}
+
+          {activeView === 'consulta' && (
+            <div className="glass p-3 rounded-4">
+              <SearchBox />
+            </div>
           )}
         </div>
       </div>
     </div>
   );
 }
+

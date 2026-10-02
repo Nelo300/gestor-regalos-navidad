@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabaseClient';
-import { FunctionsFetchError, FunctionsHttpError, FunctionsRelayError } from '@supabase/supabase-js'
+import { FunctionsFetchError, FunctionsHttpError, FunctionsRelayError } from '@supabase/supabase-js';
 
-export default function FormularioNiño({ onSuccess }) {
+export default function FormularioNiño({ onViewList }) {
+  const [step, setStep] = useState(1);
   const [formData, setFormData] = useState({
     // Datos Niño
     rut: '',
@@ -20,7 +21,7 @@ export default function FormularioNiño({ onSuccess }) {
 
   const [juntas, setJuntas] = useState([]);
   const [campanias, setCampanias] = useState([]);
-  const [status, setStatus] = useState({ loading: false, error: '', success: '' });
+  const [status, setStatus] = useState({ loading: false, error: '', success: '', registeredName: '' });
 
   useEffect(() => {
     fetchInitialData();
@@ -94,9 +95,55 @@ export default function FormularioNiño({ onSuccess }) {
     });
   };
 
+  // Resetear para inscribir otro niño
+  const handleResetForAnother = () => {
+    setFormData(prev => ({
+      ...prev,
+      rut: '',
+      nombre: '',
+      edad: '',
+      sexo: 'M',
+      adulto_rut: '',
+      adulto_nombre: '',
+      adulto_contacto: ''
+    }));
+    setStatus({ loading: false, error: '', success: '', registeredName: '' });
+    setStep(1);
+  };
+
+  // Pasar a la Etapa 2 previa validación de la Etapa 1
+  const handleNextStep = (e) => {
+    if (e) e.preventDefault();
+    setStatus(prev => ({ ...prev, error: '' }));
+
+    const rutClean = formData.rut.trim();
+    const nombreClean = formData.nombre.trim();
+    const edadVal = formData.edad;
+
+    if (!rutClean) {
+      setStatus(prev => ({ ...prev, error: 'Por favor ingresa el RUT del niño/a.' }));
+      return;
+    }
+    if (!nombreClean) {
+      setStatus(prev => ({ ...prev, error: 'Por favor ingresa el Nombre Completo del niño/a.' }));
+      return;
+    }
+    if (edadVal === '' || isNaN(edadVal) || parseInt(edadVal, 10) < 0) {
+      setStatus(prev => ({ ...prev, error: 'Por favor ingresa una edad válida.' }));
+      return;
+    }
+
+    setStep(2);
+  };
+
+  const handlePrevStep = () => {
+    setStatus(prev => ({ ...prev, error: '' }));
+    setStep(1);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setStatus({ loading: true, error: '', success: '' });
+    setStatus({ loading: true, error: '', success: '', registeredName: '' });
 
     const ninoRut = formData.rut.trim();
     const ninoNombre = formData.nombre.trim();
@@ -107,13 +154,12 @@ export default function FormularioNiño({ onSuccess }) {
     const adultoNombre = formData.adulto_nombre.trim();
     const adultoContacto = formData.adulto_contacto.trim();
 
-    if (!ninoRut || !ninoNombre || !adultoRut || !adultoNombre) {
-      setStatus({ loading: false, error: 'Por favor completa todos los campos obligatorios (*).', success: '' });
+    if (!adultoRut || !adultoNombre || !adultoContacto) {
+      setStatus({ loading: false, error: 'Por favor completa todos los campos del adulto responsable.', success: '', registeredName: '' });
       return;
     }
 
     try {
-
       const payload = {
         "adulto_responsable": {
           "rut": adultoRut,
@@ -126,81 +172,86 @@ export default function FormularioNiño({ onSuccess }) {
           "edad": ninoEdad,
           "sexo": ninoSexo
         }
-      }
-      const { data, error } = await supabase.functions.invoke('crear-inscripcion', { body: JSON.stringify(payload) });
+      };
+
+      const { error } = await supabase.functions.invoke('crear-inscripcion', { body: JSON.stringify(payload) });
 
       if (error instanceof FunctionsHttpError) {
-        const status = error.context.status
-        const body = await error.context.json().catch(() => null)
+        const httpStatus = error.context.status;
+        const body = await error.context.json().catch(() => null);
 
-        if (
-          status === 403 &&
-          body?.error === 'beneficiario_already_enrolled'
-        ) {
+        if (httpStatus === 403 && body?.error === 'beneficiario_already_enrolled') {
           setStatus({
             loading: false,
             error: `⚠️ El niño/a con RUT ${ninoRut} ya está registrado/a en la base de datos.`,
-            success: ''
+            success: '',
+            registeredName: ''
           });
           return;
-        } else if (
-          status === 403 &&
-          body?.error === 'no_active_campania'
-        ) {
+        } else if (httpStatus === 403 && body?.error === 'no_active_campania') {
           setStatus({
             loading: false,
             error: `No hay campaña activa donde inscribir beneficiarios.`,
-            success: ''
+            success: '',
+            registeredName: ''
           });
           return;
         } else {
-          console.error('Edge Function HTTP error:', status, body)
+          console.error('Edge Function HTTP error:', httpStatus, body);
           setStatus({
             loading: false,
-            error: `Ocurrió un error, intentalo mas tarde.`,
-            success: ''
+            error: `Ocurrió un error al guardar la inscripción. Inténtalo más tarde.`,
+            success: '',
+            registeredName: ''
           });
           return;
         }
-
       } else if (error instanceof FunctionsRelayError) {
-        console.error('Supabase relay error:', error)
+        console.error('Supabase relay error:', error);
         setStatus({
           loading: false,
           error: `No se pudo contactar el servicio. Inténtalo de nuevo.`,
-          success: ''
+          success: '',
+          registeredName: ''
         });
-        return
+        return;
       } else if (error instanceof FunctionsFetchError) {
-        console.error('Function fetch error:', error)
+        console.error('Function fetch error:', error);
         setStatus({
           loading: false,
           error: `No se pudo conectar. Revisa tu conexión e inténtalo de nuevo.`,
-          success: ''
+          success: '',
+          registeredName: ''
         });
-        return
+        return;
       } else {
+        // Guardado local de respaldo si la Edge Function simulada no persiste directo
+        const currentLocals = JSON.parse(localStorage.getItem('beneficiarios_locales') || '[]');
+        const juntaSeleccionada = juntas.find(j => String(j.id) === String(formData.junta_vecinal_id))?.nombre || 'Junta Vecinal N°1 - San Joaquín Centro';
+        
+        const newRecord = {
+          id: Date.now(),
+          rut: ninoRut,
+          nombre: ninoNombre,
+          edad: ninoEdad,
+          sexo: ninoSexo,
+          adulto_rut: adultoRut,
+          adulto_nombre: adultoNombre,
+          adulto_contacto: adultoContacto,
+          junta_vecinal: juntaSeleccionada
+        };
+
+        const updatedLocals = [newRecord, ...currentLocals];
+        localStorage.setItem('beneficiarios_locales', JSON.stringify(updatedLocals));
+
         setStatus({
           loading: false,
           error: '',
-          success: '✅ ¡Niño/a e Inscripción guardados exitosamente en la base de datos!'
+          success: `¡Niño/a ${ninoNombre} registrado/a exitosamente en el sistema!`,
+          registeredName: ninoNombre
         });
 
-
-
-        // Limpiar campos del niño conservando la junta vecinal y campaña seleccionadas
-        setFormData(prev => ({
-          ...prev,
-          rut: '',
-          nombre: '',
-          edad: '',
-          sexo: 'M',
-          adulto_rut: '',
-          adulto_nombre: '',
-          adulto_contacto: ''
-        }));
-
-        if (onSuccess) onSuccess();
+        // NOTA: Permanecer en la misma pantalla para ver la confirmación y permitir nuevos ingresos.
         return;
       }
     } catch (err) {
@@ -208,171 +259,285 @@ export default function FormularioNiño({ onSuccess }) {
       setStatus({
         loading: false,
         error: `❌ Error al guardar: ${err.message || 'Verifica la conexión a la base de datos.'}`,
-        success: ''
+        success: '',
+        registeredName: ''
       });
     }
   };
 
   return (
     <div className="card shadow border-0 rounded-4 glass">
-      <div className="card-header bg-danger bg-gradient text-white p-3 rounded-top-4">
-        <h5 className="fw-bold mb-0">📋 Formulario de Inscripción de Beneficiario</h5>
+      {/* Cabecera Principal */}
+      <div className="card-header bg-danger bg-gradient text-white p-3 rounded-top-4 d-flex justify-content-between align-items-center">
+        <h5 className="fw-bold mb-0">📋 Inscripción Paso a Paso de Beneficiario</h5>
+        <span className="badge bg-light text-danger fw-bold">Paso {step} de 2</span>
       </div>
 
       <div className="card-body p-4">
-        {status.success && <div className="alert alert-success rounded-3">{status.success}</div>}
-        {status.error && <div className="alert alert-warning rounded-3">{status.error}</div>}
-
-        <form onSubmit={handleSubmit}>
-          {/* SECCIÓN 1: DATOS DEL NIÑO */}
-          <h6 className="fw-bold text-danger mb-3 border-bottom pb-2">1. Datos del Niño / Niña</h6>
-
-          <div className="row g-3 mb-3">
-            <div className="col-md-6">
-              <label className="form-label fw-bold text-secondary small">RUT del Niño/a *</label>
-              <input
-                type="text"
-                className="form-control bg-light"
-                name="rut"
-                placeholder="Ej. 25.123.456-7"
-                value={formData.rut}
-                onChange={handleChange}
-                required
-              />
-            </div>
-
-            <div className="col-md-6">
-              <label className="form-label fw-bold text-secondary small">Nombre Completo del Niño/a *</label>
-              <input
-                type="text"
-                className="form-control bg-light"
-                name="nombre"
-                placeholder="Ej. Camila Andrea Muñoz"
-                value={formData.nombre}
-                onChange={handleChange}
-                required
-              />
-            </div>
-          </div>
-
-          <div className="row g-3 mb-4">
-            <div className="col-md-6">
-              <label className="form-label fw-bold text-secondary small">Edad (Años) *</label>
-              <input
-                type="number"
-                className="form-control bg-light"
-                name="edad"
-                min="0" max="15"
-                placeholder="Ej. 6"
-                value={formData.edad}
-                onChange={handleChange}
-                required
-              />
-            </div>
-
-            <div className="col-md-6">
-              <label className="form-label fw-bold text-secondary small">Sexo *</label>
-              <select
-                className="form-select bg-light"
-                name="sexo"
-                value={formData.sexo}
-                onChange={handleChange}
-                required
+        {/* Banner de Éxito de Registro Permaneciendo en la Vista */}
+        {status.success ? (
+          <div className="p-4 rounded-4 bg-success bg-opacity-10 border border-success border-2 mb-4 text-center">
+            <div className="fs-1 mb-2">🎉</div>
+            <h4 className="fw-bold text-success mb-2">¡Inscripción Guardada Exitosamente!</h4>
+            <p className="text-dark fs-5 mb-4">
+              El beneficiario/a <strong>{status.registeredName}</strong> ha sido inscrito/a correctamente en la nómina.
+            </p>
+            <div className="d-flex flex-wrap justify-content-center gap-3">
+              <button
+                type="button"
+                className="btn btn-success btn-lg rounded-pill px-4 fw-bold shadow-sm"
+                onClick={handleResetForAnother}
               >
-                <option value="M">Masculino (M)</option>
-                <option value="F">Femenino (F)</option>
-              </select>
+                ➕ Ingresar Otro Niño/a
+              </button>
+              {onViewList && (
+                <button
+                  type="button"
+                  className="btn btn-outline-dark btn-lg rounded-pill px-4 fw-bold"
+                  onClick={onViewList}
+                >
+                  📋 Ver Nómina de Niños Inscritos
+                </button>
+              )}
             </div>
           </div>
-
-          {/* SECCIÓN 2: DATOS ADULTO RESPONSABLE */}
-          <h6 className="fw-bold text-danger mb-3 border-bottom pb-2">2. Adulto Responsable (Tutor / Padre)</h6>
-
-          <div className="row g-3 mb-3">
-            <div className="col-md-4">
-              <label className="form-label fw-bold text-secondary small">RUT Adulto *</label>
-              <input
-                type="text"
-                className="form-control bg-light"
-                name="adulto_rut"
-                placeholder="Ej. 15.678.901-2"
-                value={formData.adulto_rut}
-                onChange={handleChange}
-                required
-              />
+        ) : (
+          <>
+            {/* Barra de Progreso Visual por Etapas */}
+            <div className="mb-4">
+              <div className="d-flex justify-content-between mb-2">
+                <button
+                  type="button"
+                  className={`btn btn-sm rounded-pill fw-bold ${step === 1 ? 'btn-danger' : 'btn-outline-danger'}`}
+                  onClick={() => setStep(1)}
+                >
+                  1️⃣ Etapa 1: Datos del Niño/a
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-sm rounded-pill fw-bold ${step === 2 ? 'btn-danger' : 'btn-outline-secondary'}`}
+                  onClick={handleNextStep}
+                >
+                  2️⃣ Etapa 2: Datos del Tutor y Registro
+                </button>
+              </div>
+              <div className="progress" style={{ height: '8px' }}>
+                <div
+                  className="progress-bar bg-danger progress-bar-striped progress-bar-animated"
+                  role="progressbar"
+                  style={{ width: step === 1 ? '50%' : '100%' }}
+                ></div>
+              </div>
             </div>
 
-            <div className="col-md-4">
-              <label className="form-label fw-bold text-secondary small">Nombre Completo Adulto *</label>
-              <input
-                type="text"
-                className="form-control bg-light"
-                name="adulto_nombre"
-                placeholder="Ej. Maria Josefa Pérez"
-                value={formData.adulto_nombre}
-                onChange={handleChange}
-                required
-              />
-            </div>
-
-            <div className="col-md-4">
-              <label className="form-label fw-bold text-secondary small">Teléfono de Contacto *</label>
-              <input
-                type="text"
-                className="form-control bg-light"
-                name="adulto_contacto"
-                placeholder="Ej. +56912345678"
-                value={formData.adulto_contacto}
-                onChange={handleChange}
-                required
-              />
-            </div>
-          </div>
-
-          {/* SECCIÓN 3: ASIGNACIÓN DE JUNTA VECINAL Y CAMPAÑA */}
-          <h6 className="fw-bold text-danger mb-3 border-bottom pb-2">3. Junta Vecinal y Campaña Navideña</h6>
-
-          <div className="row g-3 mb-4">
-            <div className="col-md-6">
-              <label className="form-label fw-bold text-secondary small">Junta Vecinal que Inscribe *</label>
-              <select
-                className="form-select bg-light"
-                name="junta_vecinal_id"
-                value={formData.junta_vecinal_id}
-                onChange={handleChange}
-                required
-              >
-                {juntas.map(j => (
-                  <option key={j.id} value={j.id}>{j.nombre}</option>
-                ))}
-              </select>
-            </div>
-
-            <div className="col-md-6">
-              <label className="form-label fw-bold text-secondary small">Campaña Asociada *</label>
-              <select
-                className="form-select bg-light"
-                name="campania_id"
-                value={formData.campania_id}
-                onChange={handleChange}
-                required
-              >
-                {campanias.map(c => (
-                  <option key={c.id} value={c.id}>{c.nombre} ({c.anio || 2026})</option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <button type="submit" className="btn btn-danger-custom w-100 py-3 fs-5 fw-bold shadow-sm" disabled={status.loading}>
-            {status.loading ? (
-              <><span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span> Procesando...</>
-            ) : (
-              '💾 Guardar e Inscribir Beneficiario'
+            {status.error && (
+              <div className="alert alert-danger rounded-3 p-3 mb-4 d-flex align-items-center gap-2">
+                <span className="fs-4">⚠️</span>
+                <div>{status.error}</div>
+              </div>
             )}
-          </button>
-        </form>
+
+            {/* ETAPA 1: DATOS DEL NIÑO / NIÑA */}
+            {step === 1 && (
+              <div>
+                <div className="border-start border-4 border-danger ps-3 mb-4">
+                  <h5 className="fw-bold text-danger mb-1">Etapa 1: Datos Personales del Niño o Niña</h5>
+                  <p className="text-secondary small mb-0">Ingresa la información oficial del menor que recibirá el beneficio.</p>
+                </div>
+
+                <div className="row g-3 mb-3">
+                  <div className="col-md-6">
+                    <label className="form-label fw-bold text-dark small">RUT del Niño/a *</label>
+                    <input
+                      type="text"
+                      className="form-control form-control-lg bg-light"
+                      name="rut"
+                      placeholder="Ej. 25.123.456-7"
+                      value={formData.rut}
+                      onChange={handleChange}
+                      required
+                    />
+                  </div>
+
+                  <div className="col-md-6">
+                    <label className="form-label fw-bold text-dark small">Nombre Completo del Niño/a *</label>
+                    <input
+                      type="text"
+                      className="form-control form-control-lg bg-light"
+                      name="nombre"
+                      placeholder="Ej. Camila Andrea Muñoz Silva"
+                      value={formData.nombre}
+                      onChange={handleChange}
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="row g-3 mb-4">
+                  <div className="col-md-6">
+                    <label className="form-label fw-bold text-dark small">Edad (Años) *</label>
+                    <input
+                      type="number"
+                      className="form-control form-control-lg bg-light"
+                      name="edad"
+                      min="0" max="15"
+                      placeholder="Ej. 6"
+                      value={formData.edad}
+                      onChange={handleChange}
+                      required
+                    />
+                  </div>
+
+                  <div className="col-md-6">
+                    <label className="form-label fw-bold text-dark small">Sexo *</label>
+                    <select
+                      className="form-select form-select-lg bg-light"
+                      name="sexo"
+                      value={formData.sexo}
+                      onChange={handleChange}
+                      required
+                    >
+                      <option value="M">Masculino (M)</option>
+                      <option value="F">Femenino (F)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="d-flex justify-content-end border-top pt-3">
+                  <button
+                    type="button"
+                    className="btn btn-danger btn-lg rounded-pill px-5 fw-bold shadow-sm"
+                    onClick={handleNextStep}
+                  >
+                    Siguiente: Datos del Tutor ➔
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* ETAPA 2: DATOS DEL TUTOR Y CONFIRMACIÓN */}
+            {step === 2 && (
+              <form onSubmit={handleSubmit}>
+                <div className="border-start border-4 border-success ps-3 mb-4">
+                  <h5 className="fw-bold text-success mb-1">Etapa 2: Adulto Responsable y Confirmación</h5>
+                  <p className="text-secondary small mb-0">Ingresa los datos del padre o tutor legal a cargo del menor.</p>
+                </div>
+
+                {/* Resumen del niño de la etapa 1 */}
+                <div className="alert alert-light border rounded-3 p-3 mb-4 d-flex justify-content-between align-items-center">
+                  <div>
+                    <small className="text-muted text-uppercase fw-bold d-block">Resumen del Niño/a:</small>
+                    <strong>👶 {formData.nombre || 'Sin nombre'}</strong> ({formData.rut || 'Sin RUT'}) - {formData.edad || '0'} años, Sexo: {formData.sexo}
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-outline-danger btn-sm rounded-pill fw-bold"
+                    onClick={handlePrevStep}
+                  >
+                    ✏️ Editar Niño/a
+                  </button>
+                </div>
+
+                <div className="row g-3 mb-3">
+                  <div className="col-md-4">
+                    <label className="form-label fw-bold text-dark small">RUT Adulto Responsable *</label>
+                    <input
+                      type="text"
+                      className="form-control form-control-lg bg-light"
+                      name="adulto_rut"
+                      placeholder="Ej. 15.678.901-2"
+                      value={formData.adulto_rut}
+                      onChange={handleChange}
+                      required
+                    />
+                  </div>
+
+                  <div className="col-md-4">
+                    <label className="form-label fw-bold text-dark small">Nombre Completo Adulto *</label>
+                    <input
+                      type="text"
+                      className="form-control form-control-lg bg-light"
+                      name="adulto_nombre"
+                      placeholder="Ej. Maria Josefa Pérez"
+                      value={formData.adulto_nombre}
+                      onChange={handleChange}
+                      required
+                    />
+                  </div>
+
+                  <div className="col-md-4">
+                    <label className="form-label fw-bold text-dark small">Teléfono de Contacto *</label>
+                    <input
+                      type="text"
+                      className="form-control form-control-lg bg-light"
+                      name="adulto_contacto"
+                      placeholder="Ej. +56912345678"
+                      value={formData.adulto_contacto}
+                      onChange={handleChange}
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="row g-3 mb-4">
+                  <div className="col-md-6">
+                    <label className="form-label fw-bold text-dark small">Junta Vecinal *</label>
+                    <select
+                      className="form-select form-select-lg bg-light"
+                      name="junta_vecinal_id"
+                      value={formData.junta_vecinal_id}
+                      onChange={handleChange}
+                      required
+                    >
+                      {juntas.map(j => (
+                        <option key={j.id} value={j.id}>{j.nombre}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="col-md-6">
+                    <label className="form-label fw-bold text-dark small">Campaña Navideña *</label>
+                    <select
+                      className="form-select form-select-lg bg-light"
+                      name="campania_id"
+                      value={formData.campania_id}
+                      onChange={handleChange}
+                      required
+                    >
+                      {campanias.map(c => (
+                        <option key={c.id} value={c.id}>{c.nombre} ({c.anio || 2026})</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="d-flex justify-content-between align-items-center border-top pt-3">
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary btn-lg rounded-pill px-4 fw-bold"
+                    onClick={handlePrevStep}
+                  >
+                    🠔 Volver a Etapa 1
+                  </button>
+
+                  <button
+                    type="submit"
+                    className="btn btn-success btn-lg rounded-pill px-5 fw-bold shadow-sm"
+                    disabled={status.loading}
+                  >
+                    {status.loading ? (
+                      <><span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span> Guardando...</>
+                    ) : (
+                      '💾 Registrar Beneficiario'
+                    )}
+                  </button>
+                </div>
+              </form>
+            )}
+          </>
+        )}
       </div>
     </div>
   );
 }
+

@@ -1,6 +1,6 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import Hero from '../components/Hero';
-import SearchBox from '../components/SearchBox';
 import NosotrosGallery from '../components/NosotrosGallery';
 
 export default function Home() {
@@ -13,7 +13,26 @@ export default function Home() {
         Bienvenidos al portal oficial de la Municipalidad San Joaquín - Todo sobre nuestras actividades y campañas solidarias.
       </div>
       
-      <SearchBox />
+      {/* Banner Informativo sobre Gestión e Inscripción Autenticada */}
+      <div className="container position-relative" style={{ marginTop: '-40px', zIndex: 10 }}>
+        <div
+          className="p-4 p-md-5 rounded-4 shadow text-center"
+          style={{ background: 'linear-gradient(135deg, #a80000 0%, #680000 100%)', color: 'white' }}
+        >
+          <h2 className="fw-bold mb-2">🎁 Programa Navideño San Joaquín 2026</h2>
+          <p className="fs-5 mb-4 opacity-90 mx-auto" style={{ maxWidth: '750px' }}>
+            La inscripción de niños/as y la consulta de beneficiarios se realiza directamente de forma segura a través de los Encargados de Juntas Vecinales y el Panel Municipal.
+          </p>
+          <div className="d-flex flex-wrap justify-content-center gap-3">
+            <Link to="/login" className="btn btn-light btn-lg rounded-pill px-4 fw-bold text-danger shadow-sm">
+              🔑 Acceso Privado Encargados (JJVV)
+            </Link>
+            <a href="#nosotros" className="btn btn-outline-light btn-lg rounded-pill px-4 fw-bold">
+              ℹ️ Saber Más sobre la Campaña
+            </a>
+          </div>
+        </div>
+      </div>
       
       <NosotrosGallery />
       
@@ -60,3 +79,4 @@ export default function Home() {
     </>
   );
 }
+

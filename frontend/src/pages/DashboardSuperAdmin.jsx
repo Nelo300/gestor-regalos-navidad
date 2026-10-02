@@ -82,7 +82,7 @@ export default function DashboardSuperAdmin() {
         {activeTab === 'campanias' && <GestionCampanias />}
         {activeTab === 'jjvv' && <GestionJJVV />}
         {activeTab === 'beneficiarios' && <TablaBeneficiarios />}
-        {activeTab === 'nuevo_nino' && <FormularioNiño onSuccess={() => setActiveTab('beneficiarios')} />}
+        {activeTab === 'nuevo_nino' && <FormularioNiño onViewList={() => setActiveTab('beneficiarios')} />}
       </div>
     </div>
   );

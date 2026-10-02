@@ -85,7 +85,7 @@ export default function DashboardAdmin() {
         {activeView === 'jjvv' && <GestionJJVV />}
         {activeView === 'campanias' && <GestionCampanias />}
         {activeView === 'beneficiarios' && <TablaBeneficiarios />}
-        {activeView === 'nuevo' && <FormularioNiño onSuccess={() => setActiveView('beneficiarios')} />}
+        {activeView === 'nuevo' && <FormularioNiño onViewList={() => setActiveView('beneficiarios')} />}
       </div>
     </div>
   );
