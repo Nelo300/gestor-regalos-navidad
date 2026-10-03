@@ -214,9 +214,6 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
               </button>
             )}
           </div>
-          <div className="form-text mt-1 text-muted small">
-            ⚡ La búsqueda no es en tiempo real para optimizar el rendimiento. Presiona <strong>Buscar</strong> para actualizar los resultados.
-          </div>
         </form>
 
         {activeSearch && (

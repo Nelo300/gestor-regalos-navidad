@@ -342,7 +342,6 @@ export default function FormularioNiño({ onViewList }) {
               <div>
                 <div className="border-start border-4 border-danger ps-3 mb-4">
                   <h5 className="fw-bold text-danger mb-1">Etapa 1: Datos Personales del Niño o Niña</h5>
-                  <p className="text-secondary small mb-0">Ingresa la información oficial del menor que recibirá el beneficio.</p>
                 </div>
 
                 <div className="row g-3 mb-3">
@@ -420,7 +419,6 @@ export default function FormularioNiño({ onViewList }) {
               <form onSubmit={handleSubmit}>
                 <div className="border-start border-4 border-success ps-3 mb-4">
                   <h5 className="fw-bold text-success mb-1">Etapa 2: Adulto Responsable y Confirmación</h5>
-                  <p className="text-secondary small mb-0">Ingresa los datos del padre o tutor legal a cargo del menor.</p>
                 </div>
 
                 {/* Resumen del niño de la etapa 1 */}
