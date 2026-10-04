@@ -27,7 +27,6 @@ export default function GestionCampanias() {
       if (!error && data && data.length > 0) {
         setCampanias(data);
       } else {
-        // Backup local
         const local = JSON.parse(localStorage.getItem('campanias_locales') || '[]');
         if (local.length === 0) {
           const defaultList = [
@@ -51,9 +50,7 @@ export default function GestionCampanias() {
     setMsg({ type: '', text: '' });
 
     try {
-      // 1. Desactivar todas las campañas en Supabase
       await supabase.from('campania').update({ activa: false }).neq('id', 0);
-      // 2. Activar únicamente la seleccionada
       const { error } = await supabase.from('campania').update({ activa: true }).eq('id', idToActivate);
 
       if (error) throw error;
@@ -65,11 +62,11 @@ export default function GestionCampanias() {
       setCampanias(updated);
       localStorage.setItem('campanias_locales', JSON.stringify(updated));
 
-      setMsg({ type: 'success', text: '✅ ¡Campaña activada correctamente! (Las demás campañas han sido desactivadas)' });
+      setMsg({ type: 'success', text: '¡Campaña activada correctamente! (Las demás campañas han sido desactivadas)' });
 
     } catch (err) {
       console.error("Error al activar campaña:", err);
-      setMsg({ type: 'danger', text: `❌ Error al activar campaña: ${err.message || 'Verifica los permisos.'}` });
+      setMsg({ type: 'danger', text: `Error al activar campaña: ${err.message || 'Verifica los permisos.'}` });
     }
   };
 
@@ -87,23 +84,20 @@ export default function GestionCampanias() {
     }
 
     try {
-      // 1. Comprobar duplicado por año en Supabase
       const { data: existingCamp, error: errCheck } = await supabase
         .from('campania')
         .select('id, nombre')
         .eq('anio', anioNum);
 
       if (!errCheck && existingCamp && existingCamp.length > 0) {
-        setMsg({ type: 'warning', text: `⚠️ Ya existe una Campaña Navideña registrada para el año ${anioNum} (${existingCamp[0].nombre}).` });
+        setMsg({ type: 'warning', text: `Ya existe una Campaña Navideña registrada para el año ${anioNum} (${existingCamp[0].nombre}).` });
         return;
       }
 
-      // 2. Si la nueva es activa, desactivar las existentes en Supabase
       if (formData.activa) {
         await supabase.from('campania').update({ activa: false }).neq('id', 0);
       }
 
-      // 3. Insertar la nueva campaña en Supabase
       const { data: newCamp, error: errInsert } = await supabase
         .from('campania')
         .insert([{
@@ -118,12 +112,12 @@ export default function GestionCampanias() {
         if (errInsert.code === '42501') {
           setMsg({
             type: 'danger',
-            text: `🔒 Error de Permisos.`
+            text: `Error de Permisos.`
           });
           return;
         }
         if (errInsert.code === '23505') {
-          setMsg({ type: 'warning', text: `⚠️ El año ${anioNum} ya se encuentra registrado para otra campaña.` });
+          setMsg({ type: 'warning', text: `El año ${anioNum} ya se encuentra registrado para otra campaña.` });
           return;
         }
         throw errInsert;
@@ -146,7 +140,7 @@ export default function GestionCampanias() {
       setCampanias(updatedCampanias);
       localStorage.setItem('campanias_locales', JSON.stringify(updatedCampanias));
 
-      setMsg({ type: 'success', text: '✅ ¡Campaña Navideña creada y guardada exitosamente!' });
+      setMsg({ type: 'success', text: '¡Campaña Navideña creada y guardada exitosamente!' });
       setFormData({
         nombre: '',
         anio: new Date().getFullYear().toString(),
@@ -156,14 +150,14 @@ export default function GestionCampanias() {
 
     } catch (err) {
       console.error("Error al crear campaña:", err);
-      setMsg({ type: 'danger', text: `❌ Error al guardar: ${err.message || 'Verifica la conexión.'}` });
+      setMsg({ type: 'danger', text: `Error al guardar: ${err.message || 'Verifica la conexión.'}` });
     }
   };
 
   return (
-    <div className="card shadow border-0 rounded-4 glass">
+    <div className="card shadow-sm border-0 rounded-4 glass">
       <div className="card-header bg-dark text-white p-3 rounded-top-4 d-flex justify-content-between align-items-center">
-        <h5 className="fw-bold mb-0">🎄 Gestión de Campañas Navideñas</h5>
+        <h5 className="fw-bold mb-0">Gestión de Campañas Navideñas</h5>
         <span className="badge bg-warning text-dark">Máximo 1 Campaña Activa</span>
       </div>
 
@@ -221,12 +215,12 @@ export default function GestionCampanias() {
                   Establecer como Campaña Activa
                 </label>
                 <div className="form-text small text-muted">
-                  ⚠️ Si activas esta campaña, las demás campañas cambiarán automáticamente a inactivas.
+                  Si activas esta campaña, las demás campañas cambiarán automáticamente a inactivas.
                 </div>
               </div>
 
               <button type="submit" className="btn btn-danger-custom w-100 fw-bold py-2">
-                ➕ Crear Campaña
+                Crear Campaña
               </button>
             </form>
           </div>
@@ -250,9 +244,9 @@ export default function GestionCampanias() {
                         </h6>
                         {c.observaciones && <p className="mb-1 text-muted small">{c.observaciones}</p>}
                         {c.activa ? (
-                          <span className="badge bg-success px-3 py-1">🟢 ACTIVA (En curso)</span>
+                          <span className="badge bg-success px-3 py-1">ACTIVA (En curso)</span>
                         ) : (
-                          <span className="badge bg-secondary px-3 py-1">⚪ INACTIVA</span>
+                          <span className="badge bg-secondary px-3 py-1">INACTIVA</span>
                         )}
                       </div>
 

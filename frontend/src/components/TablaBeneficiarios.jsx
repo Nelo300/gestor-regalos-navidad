@@ -7,6 +7,7 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
   const [beneficiarios, setBeneficiarios] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showAllSectors, setShowAllSectors] = useState(false);
+  const [selectedAdultModal, setSelectedAdultModal] = useState(null);
 
   // Búsqueda manual (no en tiempo real)
   const [searchInput, setSearchInput] = useState('');
@@ -19,7 +20,7 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
   const fetchBeneficiarios = async () => {
     setLoading(true);
     try {
-      // 1. Intentar cargar desde Supabase
+      // 1. Cargar desde Supabase
       const { data, error } = await supabase
         .from('beneficiario')
         .select(`
@@ -37,7 +38,7 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
         allRecords = [...data];
       }
 
-      // Combinar datos de Supabase con local storage para no perder registros locales recientes
+      // Combinar datos de Supabase con local storage
       if (local.length > 0) {
         const existingRuts = new Set(allRecords.map(b => (b.rut || '').toLowerCase().trim()));
         local.forEach(loc => {
@@ -50,7 +51,7 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
         });
       }
 
-      // Muestra por defecto si no existen datos en Supabase ni en localStorage
+      // Muestra por defecto si no existen datos
       if (allRecords.length === 0) {
         const sampleData = [
           {
@@ -88,6 +89,18 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
             adulto_contacto: '+56977889900',
             junta_vecinal: 'Junta Vecinal N°1 - San Joaquín Centro',
             junta_vecinal_id: 1
+          },
+          {
+            id: 4,
+            rut: '27.444.555-8',
+            nombre: 'Camila Ignacia Silva',
+            edad: 4,
+            sexo: 'F',
+            adulto_nombre: 'Carolina Silva',
+            adulto_rut: '14.567.890-3',
+            adulto_contacto: '+56987654321',
+            junta_vecinal: 'Junta Vecinal N°1 - San Joaquín Centro',
+            junta_vecinal_id: 1
           }
         ];
         allRecords = sampleData;
@@ -104,7 +117,6 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
     }
   };
 
-  // Manejador del formulario de búsqueda manual
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     setActiveSearch(searchInput.trim());
@@ -115,21 +127,20 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
     setActiveSearch('');
   };
 
-  // Determinar si debemos limitar a la JJVV del encargado
   const isEncargado = profile?.rol === 'jjvv' || onlyCurrentJJVV;
   const userJjvvName = profile?.junta_vecinal || 'Junta Vecinal N°1';
 
-  // 1. Filtrar por Junta Vecinal si el rol es Encargado JJVV
+  // 1. Filtrar por Junta Vecinal si aplica
   const listByScope = beneficiarios.filter(b => {
     if (!isEncargado || showAllSectors) return true;
     const jName = typeof b.junta_vecinal === 'object' ? (b.junta_vecinal?.nombre || '') : (b.junta_vecinal || '');
-    if (!jName) return true; // Incluir si no especifica para no vaciar la tabla
+    if (!jName) return true;
     const lowerJname = jName.toLowerCase();
     const lowerUserJjvv = userJjvvName.toLowerCase();
     return lowerJname.includes('n°1') || lowerJname.includes('san joaquín centro') || lowerJname.includes(lowerUserJjvv);
   });
 
-  // 2. Aplicar filtro de búsqueda manual (solo ejecutado al presionar "Buscar")
+  // 2. Aplicar filtro de búsqueda manual
   const filtered = listByScope.filter(b => {
     if (!activeSearch) return true;
     const search = activeSearch.toLowerCase();
@@ -140,16 +151,50 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
     return rutNiño.includes(search) || nombreNiño.includes(search) || nombreAdulto.includes(search) || rutAdulto.includes(search);
   });
 
+  // Agrupar por Adulto Responsable para eliminar redundancia si filterAdultsOnly es verdadero
+  const getGroupedAdults = () => {
+    const map = new Map();
+    filtered.forEach(item => {
+      const aNombre = item.adulto_nombre || item.adulto_responsable?.nombre || 'Tutor Sin Nombre';
+      const aRut = item.adulto_rut || item.adulto_responsable?.rut || 'Sin RUT';
+      const aContacto = item.adulto_contacto || item.adulto_responsable?.contacto || 'Sin contacto';
+      const aJunta = typeof item.junta_vecinal === 'object' ? (item.junta_vecinal?.nombre || 'JJVV San Joaquín') : (item.junta_vecinal || 'JJVV San Joaquín');
+
+      const groupKey = (aRut && aRut !== 'Sin RUT') ? aRut.toLowerCase().trim() : aNombre.toLowerCase().trim();
+
+      if (!map.has(groupKey)) {
+        map.set(groupKey, {
+          adulto_nombre: aNombre,
+          adulto_rut: aRut,
+          adulto_contacto: aContacto,
+          junta_vecinal: aJunta,
+          ninos: []
+        });
+      }
+
+      map.get(groupKey).ninos.push({
+        rut: item.rut,
+        nombre: item.nombre,
+        edad: item.edad,
+        sexo: item.sexo
+      });
+    });
+
+    return Array.from(map.values());
+  };
+
+  const groupedAdults = filterAdultsOnly ? getGroupedAdults() : [];
+
   return (
-    <div className="card shadow border-0 rounded-4 glass">
+    <div className="card shadow-sm border-0 rounded-4 glass">
       <div className="card-header bg-dark text-white p-3 rounded-top-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
         <div>
           <h5 className="fw-bold mb-0">
-            {filterAdultsOnly ? '👨‍👩‍👧 Nómina de Adultos Responsables' : '🎁 Nómina Oficial de Niños/as Beneficiarios'}
+            {filterAdultsOnly ? 'Nómina de Adultos Responsables' : 'Niños Registrados'}
           </h5>
           {isEncargado && (
             <small className="text-warning-emphasis fw-semibold">
-              {showAllSectors ? '🌐 Mostrando todos los sectores' : '🔒 Búsqueda restringida a tu Junta Vecinal'}
+              {showAllSectors ? 'Mostrando todos los sectores' : 'Búsqueda restringida a tu Junta Vecinal'}
             </small>
           )}
         </div>
@@ -159,35 +204,34 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
             onClick={fetchBeneficiarios}
             title="Actualizar tabla"
           >
-            🔄 Actualizar
+            Actualizar
           </button>
-          <span className="badge bg-success fs-6">{filtered.length} Registrados</span>
+          <span className="badge bg-danger fs-6">
+            {filterAdultsOnly ? `${groupedAdults.length} Adultos` : `${filtered.length} Niños`}
+          </span>
         </div>
       </div>
 
       <div className="card-body p-4">
-        {/* Banner informativo de permisos de Encargado */}
+        {/* Banner informativo de permisos */}
         {isEncargado && (
           <div className="alert alert-info py-2 px-3 mb-3 rounded-3 border-0 d-flex flex-wrap align-items-center justify-content-between gap-2 small">
-            <div className="d-flex align-items-center gap-2">
-              <span>🛡️</span>
-              <div>
-                <strong>Modo Encargado JJVV:</strong> {showAllSectors ? 'Viendo la nómina general de todos los sectores.' : 'Mostrando beneficiarios de tu Junta Vecinal.'}
-              </div>
+            <div>
+              <strong>Modo Encargado JJVV:</strong> {showAllSectors ? 'Viendo la nómina general de todos los sectores.' : 'Mostrando beneficiarios de tu Junta Vecinal.'}
             </div>
             <button
               className="btn btn-sm btn-link text-info text-decoration-none fw-bold p-0"
               onClick={() => setShowAllSectors(!showAllSectors)}
             >
-              {showAllSectors ? '🔒 Filtrar por mi JJVV' : '🌐 Ver todos los sectores'}
+              {showAllSectors ? 'Filtrar por mi JJVV' : 'Ver todos los sectores'}
             </button>
           </div>
         )}
 
-        {/* Buscador no en tiempo real con botón manual */}
+        {/* Buscador manual */}
         <form onSubmit={handleSearchSubmit} className="mb-4">
           <label className="form-label fw-bold text-secondary small mb-1">
-            🔍 Búsqueda de Beneficiarios (presiona "Buscar" para ejecutar)
+            Búsqueda de Beneficiarios (presiona "Buscar" para ejecutar)
           </label>
           <div className="input-group">
             <input
@@ -201,7 +245,7 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
               type="submit"
               className="btn btn-danger btn-lg px-4 fw-bold shadow-sm"
             >
-              🔍 Buscar
+              Buscar
             </button>
             {activeSearch && (
               <button
@@ -210,7 +254,7 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
                 onClick={handleClearSearch}
                 title="Limpiar búsqueda"
               >
-                ✕ Limpiar
+                Limpiar
               </button>
             )}
           </div>
@@ -232,83 +276,92 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
 
         {loading ? (
           <div className="text-center py-5"><div className="spinner-border text-danger"></div></div>
-        ) : filtered.length === 0 ? (
+        ) : (filterAdultsOnly ? groupedAdults.length === 0 : filtered.length === 0) ? (
           <div className="text-center py-5 bg-light rounded-4 my-2">
-            <div className="fs-1 mb-2">🔎</div>
-            <h6 className="fw-bold text-secondary">No se encontraron beneficiarios</h6>
-            <p className="text-muted small mb-3">
+            <h6 className="fw-bold text-secondary">No se encontraron registros</h6>
+            <p className="text-muted small mb-0">
               {activeSearch
                 ? `No existen coincidencias para "${activeSearch}". Intenta con otro RUT o nombre.`
-                : 'No hay niños registrados que coincidan con el filtro actual.'}
+                : 'No hay datos que coincidan con el filtro actual.'}
             </p>
-            {isEncargado && !showAllSectors && (
-              <button
-                className="btn btn-outline-danger rounded-pill px-4 fw-bold btn-sm"
-                onClick={() => setShowAllSectors(true)}
-              >
-                🌐 Mostrar beneficiarios de todos los sectores
-              </button>
-            )}
           </div>
-        ) : (
+        ) : filterAdultsOnly ? (
+          /* VISTA DE ADULTOS RESPONSABLES (SIN REDUNDANCIA, CLIC EN NOMBRE PARA VER NIÑOS) */
           <div className="table-responsive">
             <table className="table table-hover align-middle mb-0">
               <thead className="table-dark">
                 <tr>
-                  {filterAdultsOnly ? (
-                    <>
-                      <th>Adulto Responsable</th>
-                      <th>RUT Adulto</th>
-                      <th>Contacto</th>
-                      <th>Niño/a Asociado/a</th>
-                    </>
-                  ) : (
-                    <>
-                      <th>RUT Niño/a</th>
-                      <th>Nombre Niño/a</th>
-                      <th>Edad / Sexo</th>
-                      <th>Adulto Responsable</th>
-                      <th>Junta Vecinal</th>
-                    </>
-                  )}
+                  <th>Adulto Responsable</th>
+                  <th>RUT Adulto</th>
+                  <th>Contacto</th>
+                  <th>Junta Vecinal</th>
+                  <th>Niños Inscritos</th>
+                </tr>
+              </thead>
+              <tbody>
+                {groupedAdults.map((adult, idx) => (
+                  <tr key={idx}>
+                    <td>
+                      <button
+                        className="btn btn-link text-danger fw-bold p-0 text-start text-decoration-none"
+                        onClick={() => setSelectedAdultModal(adult)}
+                        title="Haz clic para ver niños a cargo"
+                      >
+                        {adult.adulto_nombre}
+                      </button>
+                    </td>
+                    <td>{adult.adulto_rut}</td>
+                    <td>{adult.adulto_contacto}</td>
+                    <td>
+                      <span className="badge bg-secondary">{adult.junta_vecinal}</span>
+                    </td>
+                    <td>
+                      <button
+                        className="btn btn-sm btn-outline-danger rounded-pill fw-bold px-3"
+                        onClick={() => setSelectedAdultModal(adult)}
+                      >
+                        {adult.ninos.length} {adult.ninos.length === 1 ? 'niño' : 'niños'} (Ver detalle)
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          /* VISTA DE NIÑOS REGISTRADOS */
+          <div className="table-responsive">
+            <table className="table table-hover align-middle mb-0">
+              <thead className="table-dark">
+                <tr>
+                  <th>RUT Niño/a</th>
+                  <th>Nombre Niño/a</th>
+                  <th>Edad / Sexo</th>
+                  <th>Adulto Responsable</th>
+                  <th>Junta Vecinal</th>
                 </tr>
               </thead>
               <tbody>
                 {filtered.map((item, idx) => (
                   <tr key={item.id || idx}>
-                    {filterAdultsOnly ? (
-                      <>
-                        <td>
-                          <strong className="text-dark">{item.adulto_nombre || item.adulto_responsable?.nombre || 'No registrado'}</strong>
-                        </td>
-                        <td>{item.adulto_responsable?.rut || item.adulto_rut || '-'}</td>
-                        <td>{item.adulto_contacto || item.adulto_responsable?.contacto || '-'}</td>
-                        <td>
-                          <span className="badge bg-danger">{item.nombre} ({item.rut})</span>
-                        </td>
-                      </>
-                    ) : (
-                      <>
-                        <td>
-                          <strong className="text-danger">{item.rut}</strong>
-                        </td>
-                        <td>
-                          <span className="fw-bold text-dark">{item.nombre}</span>
-                        </td>
-                        <td>
-                          {item.edad} años ({item.sexo === 'F' ? 'Femenino' : 'Masculino'})
-                        </td>
-                        <td>
-                          <div className="fw-medium">{item.adulto_nombre || item.adulto_responsable?.nombre || 'Tutor'}</div>
-                          <div className="small text-muted">{item.adulto_contacto || item.adulto_responsable?.contacto || item.adulto_rut || ''}</div>
-                        </td>
-                        <td>
-                          <span className="badge bg-secondary">
-                            {typeof item.junta_vecinal === 'object' ? (item.junta_vecinal?.nombre || 'JJVV San Joaquín') : (item.junta_vecinal || 'JJVV San Joaquín')}
-                          </span>
-                        </td>
-                      </>
-                    )}
+                    <td>
+                      <strong className="text-danger">{item.rut}</strong>
+                    </td>
+                    <td>
+                      <span className="fw-bold text-dark">{item.nombre}</span>
+                    </td>
+                    <td>
+                      {item.edad} años ({item.sexo === 'F' ? 'Femenino' : 'Masculino'})
+                    </td>
+                    <td>
+                      <div className="fw-medium">{item.adulto_nombre || item.adulto_responsable?.nombre || 'Tutor'}</div>
+                      <div className="small text-muted">{item.adulto_contacto || item.adulto_responsable?.contacto || item.adulto_rut || ''}</div>
+                    </td>
+                    <td>
+                      <span className="badge bg-secondary">
+                        {typeof item.junta_vecinal === 'object' ? (item.junta_vecinal?.nombre || 'JJVV San Joaquín') : (item.junta_vecinal || 'JJVV San Joaquín')}
+                      </span>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -316,8 +369,82 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
           </div>
         )}
       </div>
+
+      {/* Modal para ver niños asociados al hacer clic en un Adulto Responsable */}
+      {selectedAdultModal && (
+        <div
+          className="modal fade show d-block"
+          tabIndex="-1"
+          style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)', zIndex: 1050 }}
+          onClick={() => setSelectedAdultModal(null)}
+        >
+          <div className="modal-dialog modal-dialog-centered modal-lg" onClick={e => e.stopPropagation()}>
+            <div className="modal-content rounded-4 border-0 shadow">
+              <div className="modal-header bg-danger text-white rounded-top-4">
+                <h5 className="modal-title fw-bold mb-0">
+                  Adulto Responsable: {selectedAdultModal.adulto_nombre}
+                </h5>
+                <button
+                  type="button"
+                  className="btn-close btn-close-white"
+                  onClick={() => setSelectedAdultModal(null)}
+                ></button>
+              </div>
+              <div className="modal-body p-4">
+                <div className="alert alert-light border rounded-3 p-3 mb-4">
+                  <div className="row g-2">
+                    <div className="col-md-4">
+                      <strong>RUT Adulto:</strong> {selectedAdultModal.adulto_rut}
+                    </div>
+                    <div className="col-md-4">
+                      <strong>Teléfono:</strong> {selectedAdultModal.adulto_contacto}
+                    </div>
+                    <div className="col-md-4">
+                      <strong>Sector / JJVV:</strong> {selectedAdultModal.junta_vecinal}
+                    </div>
+                  </div>
+                </div>
+
+                <h6 className="fw-bold text-danger mb-3">
+                  Niños/as Registrados a su Cargo ({selectedAdultModal.ninos.length})
+                </h6>
+
+                <div className="table-responsive">
+                  <table className="table table-bordered align-middle mb-0">
+                    <thead className="table-dark">
+                      <tr>
+                        <th>RUT Niño/a</th>
+                        <th>Nombre Completo</th>
+                        <th>Edad</th>
+                        <th>Sexo</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {selectedAdultModal.ninos.map((nino, i) => (
+                        <tr key={i}>
+                          <td><strong className="text-danger">{nino.rut}</strong></td>
+                          <td><span className="fw-bold text-dark">{nino.nombre}</span></td>
+                          <td>{nino.edad} años</td>
+                          <td>{nino.sexo === 'F' ? 'Femenino' : 'Masculino'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+              <div className="modal-footer border-0">
+                <button
+                  type="button"
+                  className="btn btn-secondary rounded-pill px-4 fw-bold"
+                  onClick={() => setSelectedAdultModal(null)}
+                >
+                  Cerrar
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
-
-

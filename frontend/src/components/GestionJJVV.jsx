@@ -61,7 +61,7 @@ export default function GestionJJVV() {
         .ilike('nombre', nombreTrim);
 
       if (!errCheck && existingJJVV && existingJJVV.length > 0) {
-        setMsg({ type: 'warning', text: `⚠️ Ya existe una Junta Vecinal con el nombre "${nombreTrim}" en la base de datos.` });
+        setMsg({ type: 'warning', text: `Ya existe una Junta Vecinal con el nombre "${nombreTrim}" en la base de datos.` });
         return;
       }
 
@@ -78,7 +78,7 @@ export default function GestionJJVV() {
         if (errInsert.code === '42501') {
           setMsg({
             type: 'danger',
-            text: `🔒 Error de Permisos.`
+            text: `Error de Permisos.`
           });
           return;
         }
@@ -96,19 +96,19 @@ export default function GestionJJVV() {
       setJuntas(updated);
       localStorage.setItem('jjvv_locales', JSON.stringify(updated));
 
-      setMsg({ type: 'success', text: '✅ ¡Junta Vecinal registrada exitosamente!' });
+      setMsg({ type: 'success', text: '¡Junta Vecinal registrada exitosamente!' });
       setFormData({ nombre: '', territorio: '', encargado: '' });
 
     } catch (err) {
       console.error("Error al crear JJVV:", err);
-      setMsg({ type: 'danger', text: `❌ Error al guardar: ${err.message || 'Verifica la conexión.'}` });
+      setMsg({ type: 'danger', text: `Error al guardar: ${err.message || 'Verifica la conexión.'}` });
     }
   };
 
   return (
-    <div className="card shadow border-0 rounded-4 glass">
+    <div className="card shadow-sm border-0 rounded-4 glass">
       <div className="card-header bg-dark text-white p-3 rounded-top-4">
-        <h5 className="fw-bold mb-0">🏠 Gestión de Juntas Vecinales</h5>
+        <h5 className="fw-bold mb-0">Gestión de Juntas Vecinales</h5>
       </div>
 
       <div className="card-body p-4">
@@ -154,7 +154,7 @@ export default function GestionJJVV() {
               </div>
 
               <button type="submit" className="btn btn-danger-custom w-100 fw-bold py-2">
-                ➕ Agregar Junta Vecinal
+                Agregar Junta Vecinal
               </button>
             </form>
           </div>
@@ -171,8 +171,8 @@ export default function GestionJJVV() {
                     <div className="d-flex justify-content-between align-items-center">
                       <div>
                         <h6 className="fw-bold mb-1 text-danger">{j.nombre}</h6>
-                        <div className="small text-muted">📍 Territorio: {j.territorio}</div>
-                        <div className="small text-secondary">👤 Encargado: {j.encargado || 'Por asignar'}</div>
+                        <div className="small text-muted">Territorio: {j.territorio}</div>
+                        <div className="small text-secondary">Encargado: {j.encargado || 'Por asignar'}</div>
                       </div>
                       <span className="badge bg-success">Activa</span>
                     </div>

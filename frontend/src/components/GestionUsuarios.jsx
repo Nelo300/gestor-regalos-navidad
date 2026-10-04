@@ -85,13 +85,13 @@ export default function GestionUsuarios() {
 
       if (authError) {
         if (authError.message?.includes('already registered')) {
-          setStatus({ type: 'warning', text: `⚠️ El correo ${emailTrim} ya se encuentra registrado.` });
+          setStatus({ type: 'warning', text: `El correo ${emailTrim} ya se encuentra registrado.` });
           return;
         }
         if (authError.message?.includes('rate limit') || authError.status === 429) {
           setStatus({
             type: 'warning',
-            text: `⚠️ Límite de envíos de email alcanzado.`
+            text: `Límite de envíos de email alcanzado.`
           });
           return;
         }
@@ -115,7 +115,7 @@ export default function GestionUsuarios() {
           if (errPerfil.code === '42501') {
             setStatus({
               type: 'danger',
-              text: `🔒 Error de Permisos.`
+              text: `Error de Permisos.`
             });
             return;
           }
@@ -137,7 +137,7 @@ export default function GestionUsuarios() {
       setUsuarios(updated);
       localStorage.setItem('usuarios_locales', JSON.stringify(updated));
 
-      setStatus({ type: 'success', text: `✅ Usuario (${formData.rol.toUpperCase()}) creado y registrado exitosamente!` });
+      setStatus({ type: 'success', text: `Usuario (${formData.rol.toUpperCase()}) creado y registrado exitosamente.` });
       setFormData(prev => ({
         ...prev,
         nombre: '',
@@ -148,14 +148,14 @@ export default function GestionUsuarios() {
 
     } catch (err) {
       console.error("Error al crear usuario:", err);
-      setStatus({ type: 'danger', text: `❌ Error al registrar: ${err.message || 'Verifica la contraseña (mínimo 6 caracteres).'}` });
+      setStatus({ type: 'danger', text: `Error al registrar: ${err.message || 'Verifica la contraseña (mínimo 6 caracteres).'}` });
     }
   };
 
   return (
-    <div className="card shadow border-0 rounded-4 glass">
+    <div className="card shadow-sm border-0 rounded-4 glass">
       <div className="card-header bg-dark text-white p-3 rounded-top-4 d-flex justify-content-between align-items-center">
-        <h5 className="fw-bold mb-0">👑 Gestión de Usuarios y Roles (Super Admin)</h5>
+        <h5 className="fw-bold mb-0">Gestión de Usuarios y Roles</h5>
         <span className="badge bg-danger">Acceso Exclusivo Super Admin</span>
       </div>
 
@@ -211,9 +211,9 @@ export default function GestionUsuarios() {
                   value={formData.rol}
                   onChange={e => setFormData({ ...formData, rol: e.target.value })}
                 >
-                  <option value="admin">🏢 Administrador Municipal (Admin)</option>
-                  <option value="jjvv">🏠 Jefe de Junta Vecinal (JJVV)</option>
-                  <option value="superadmin">👑 Super Administrador Único</option>
+                  <option value="admin">Administrador Municipal (Admin)</option>
+                  <option value="jjvv">Jefe de Junta Vecinal (JJVV)</option>
+                  <option value="superadmin">Super Administrador Único</option>
                 </select>
               </div>
 
@@ -235,7 +235,7 @@ export default function GestionUsuarios() {
               )}
 
               <button type="submit" className="btn btn-danger-custom w-100 fw-bold py-2 mt-2">
-                👤 Crear Usuario
+                Crear Usuario
               </button>
             </form>
           </div>
@@ -264,9 +264,9 @@ export default function GestionUsuarios() {
                         </td>
                         <td>
                           <div className="small text-muted">{u.email}</div>
-                          {u.rol === 'superadmin' && <span className="badge bg-danger">👑 Super Admin</span>}
-                          {u.rol === 'admin' && <span className="badge bg-primary">🏢 Admin</span>}
-                          {u.rol === 'jjvv' && <span className="badge bg-success">🏠 JJVV</span>}
+                          {u.rol === 'superadmin' && <span className="badge bg-danger">Super Admin</span>}
+                          {u.rol === 'admin' && <span className="badge bg-primary">Admin</span>}
+                          {u.rol === 'jjvv' && <span className="badge bg-success">JJVV</span>}
                         </td>
                         <td className="small text-secondary">
                           {u.junta_vecinal || (u.rol === 'jjvv' ? 'Asignado' : '-')}

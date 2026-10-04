@@ -108,21 +108,21 @@ export default function Login() {
                 className="btn btn-sm btn-outline-danger rounded-pill fw-bold"
                 onClick={() => handleDemoAccess('superadmin', 'Super Admin Municipal')}
               >
-                👑 Super Admin
+                Super Admin
               </button>
               <button 
                 type="button" 
                 className="btn btn-sm btn-outline-primary rounded-pill fw-bold"
                 onClick={() => handleDemoAccess('admin', 'Admin Municipal Pedro')}
               >
-                🏢 Admin Municipal
+                Admin Municipal
               </button>
               <button 
                 type="button" 
                 className="btn btn-sm btn-outline-success rounded-pill fw-bold"
                 onClick={() => handleDemoAccess('jjvv', 'Jefe JJVV Sector 1')}
               >
-                🏠 Jefe JJVV
+                Jefe JJVV
               </button>
             </div>
           </div>
