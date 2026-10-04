@@ -1,0 +1,52 @@
+Proyecto: gestor-regalos-navidad
+
+1. Objetivo
+
+Este documento define las políticas de autenticación y autorización utilizadas por el sistema, estableciendo los mecanismos mediante los cuales se verifica la identidad de los usuarios y se controla su acceso a los recursos y funcionalidades del sistema.
+
+2. Alcance
+
+Estas políticas aplican a todos los usuarios, funcionalidades y recursos protegidos del sistema, incluyendo el acceso a la aplicación, operaciones sobre los datos y funcionalidades restringidas según el rol del usuario.
+
+3. Política de Autenticación
+
+3.1 Método de Autenticación
+La autenticación es únicamente realizada mediante el ingreso de correo electrónico y contraseña. Para realizar la autenticación se utiliza el servicio Supabase Auth. Cuando las credenciales son incorrectas, el sistema no da acceso.
+
+3.2 Gestión de Sesiones
+La sesión está en todo momento respaldada por un token JWT, el cual es gestionado por Supabase Auth. Un usuario se considera autenticado cuando posee un JWT que el sistema reconoce como válido. La sesión se considera cerrada cuando el JWT deja de ser válido para el sistema. Todo JWT debe tener un tiempo máximo de validez, definido de acuerdo con la configuración de seguridad establecida para Supabase Auth..
+
+3.3 Registro de usuarios
+El sistema no posee de un formulario de registro de nuevos usuarios abierto. Las cuentas de usuario son individuales e intransferibles. Todo nuevo usuario debe ser creado previamente por un administrador. Para que un individuo pueda utilizar una cuenta recien creada por un administrador, es necesario que cambie su contraseña. El sistema contempla 3 roles de usuario: Encargado, Administrador y Super Administrador.
+
+3.4 Recuperación de cuenta
+No aplica.
+
+4. Política de Autorización
+
+4.1 Roles
+Encargado: Acceso a formularios de inscripciones e información limitada.
+Administrador: Acceso a información completa del sistema.
+Super Administrador: Acceso a creación de cuentas de usuario. Acceso a información completa del sistema. Permisos de eliminación de registros.
+
+4.2 Reglas de Autorización
+
+Regla AUT-001 - Acceso a recursos pertinentes
+Un Encargado solo podrá acceder a información asociada a la junta vecinal a la que pertenece.
+
+Regla AUT-002 - Acceso exclusivo a la campaña actual
+Los Encargados solo pueden acceder a información relacionada con la campaña actual.
+
+5. Principios de Seguridad
+
+5.1 Mínimo privilegio
+Cada usuario tendrá únicamente los permisos necesarios para realizar las funciones correspondientes a su rol.
+
+5.2 Denegación por defecto
+Los recursos protegidos no serán accesibles a usuarios que no cumplan explícitamente las condiciones de autorización.
+
+5.3 Validación en el servidor
+Las restricciones de autorización serán aplicadas en el backend/base de datos y no dependerán exclusivamente de las validaciones realizadas por el cliente.
+
+5.4 Separación de autenticación y autorización
+La autenticación determinará la identidad del usuario, mientras que la autorización determinará qué acciones y recursos puede utilizar dicho usuario.
