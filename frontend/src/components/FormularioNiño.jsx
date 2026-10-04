@@ -425,7 +425,7 @@ export default function FormularioNiño({ onViewList }) {
                 <div className="alert alert-light border rounded-3 p-3 mb-4 d-flex justify-content-between align-items-center">
                   <div>
                     <small className="text-muted text-uppercase fw-bold d-block">Resumen del Niño/a:</small>
-                    <strong>👶 {formData.nombre || 'Sin nombre'}</strong> ({formData.rut || 'Sin RUT'}) - {formData.edad || '0'} años, Sexo: {formData.sexo}
+                    <strong>{formData.nombre || 'Sin nombre'}</strong> ({formData.rut || 'Sin RUT'}) - {formData.edad || '0'} años, Sexo: {formData.sexo}
                   </div>
                   <button
                     type="button"
