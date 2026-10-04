@@ -23,9 +23,9 @@ export default function NosotrosGallery() {
           </p>
           
           <ul className="list-unstyled mt-4 fs-5">
-            <li className="mb-2">✔️ <span className="ms-2">Más de 10 Juntas Vecinales unidas</span></li>
-            <li className="mb-2">✔️ <span className="ms-2">Cientos de voluntarios y vecinos</span></li>
-            <li className="mb-2">✔️ <span className="ms-2">Transparencia total en el proceso</span></li>
+            <li className="mb-2 fw-semibold text-danger">• <span className="ms-2 text-dark">Más de 10 Juntas Vecinales unidas</span></li>
+            <li className="mb-2 fw-semibold text-danger">• <span className="ms-2 text-dark">Cientos de voluntarios y vecinos</span></li>
+            <li className="mb-2 fw-semibold text-danger">• <span className="ms-2 text-dark">Transparencia total en el proceso</span></li>
           </ul>
         </div>
         <div className="col-lg-6">

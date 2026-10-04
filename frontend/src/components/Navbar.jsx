@@ -29,7 +29,7 @@ export default function CustomNavbar() {
     <>
       {/* Top Mini Nav */}
       <div className="d-flex justify-content-between bg-dark text-white px-4 py-1" style={{ fontSize: '0.8rem' }}>
-        <span>🏛️ Ilustre Municipalidad de San Joaquín</span>
+        <span>Ilustre Municipalidad de San Joaquín</span>
         <div>
           <a href="#nosotros" className="text-light text-decoration-none ms-3">Nosotros</a>
           <a href="#campanias" className="text-light text-decoration-none ms-3">Campañas</a>
@@ -41,7 +41,6 @@ export default function CustomNavbar() {
       <nav className="navbar navbar-expand-lg navbar-dark bg-dark border-bottom border-danger border-2 py-3">
         <div className="container-fluid px-4">
           <Link to="/" className="navbar-brand fw-bold d-flex align-items-center" style={{ fontSize: '1.4rem' }}>
-            <span style={{ color: 'var(--primary-red)', marginRight: '10px', fontSize: '1.6rem' }}>🎁</span>
             MUNICIPALIDAD SAN JOAQUÍN
           </Link>
           
@@ -57,7 +56,7 @@ export default function CustomNavbar() {
               {session ? (
                 <div className="d-flex align-items-center gap-2 mt-2 mt-lg-0">
                   <Link to={getDashboardPath()} className="btn btn-outline-light rounded-pill px-3 py-1 me-2 btn-sm fw-bold">
-                    📊 Mi Panel ({getRoleLabel()})
+                    Mi Panel ({getRoleLabel()})
                   </Link>
                   <button onClick={handleLogout} className="btn btn-danger-custom rounded-pill px-3 py-1 btn-sm fw-bold">
                     Cerrar Sesión
