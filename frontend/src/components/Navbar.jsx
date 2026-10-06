@@ -39,15 +39,30 @@ export default function CustomNavbar() {
 
       {/* Main Navbar */}
       <nav className="navbar navbar-expand-lg navbar-dark bg-dark border-bottom border-danger border-2 py-3">
-        <div className="container-fluid px-4">
-          <Link to="/" className="navbar-brand fw-bold d-flex align-items-center" style={{ fontSize: '1.4rem' }}>
+        <div className="container-fluid px-3 px-md-4">
+          <Link to="/" className="navbar-brand fw-bold d-flex align-items-center me-auto" style={{ fontSize: '1.2rem' }}>
             MUNICIPALIDAD SAN JOAQUÍN
           </Link>
           
-          <button className="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#basic-navbar-nav" aria-controls="basic-navbar-nav" aria-expanded="false" aria-label="Toggle navigation">
-            <span className="navbar-toggler-icon"></span>
-          </button>
-          
+          {/* Botones directos en móviles (reemplazan el menú de 3 rayitas) */}
+          <div className="d-flex d-lg-none align-items-center gap-2">
+            {session ? (
+              <>
+                <Link to={getDashboardPath()} className="btn btn-outline-light rounded-pill px-2 py-1 btn-sm fw-bold">
+                  Mi Panel
+                </Link>
+                <button onClick={handleLogout} className="btn btn-danger rounded-pill px-3 py-1 btn-sm fw-bold shadow-sm">
+                  Cerrar Sesión
+                </button>
+              </>
+            ) : (
+              <Link to="/login" className="btn btn-light text-dark rounded-pill px-3 py-1 btn-sm fw-bold shadow-sm">
+                INICIAR SESIÓN
+              </Link>
+            )}
+          </div>
+
+          {/* Menú para pantallas de escritorio */}
           <div className="collapse navbar-collapse justify-content-end" id="basic-navbar-nav">
             <div className="navbar-nav align-items-center">
               <Link to="/" className="nav-link fw-medium text-white me-3">INICIO</Link>
@@ -58,7 +73,7 @@ export default function CustomNavbar() {
                   <Link to={getDashboardPath()} className="btn btn-outline-light rounded-pill px-3 py-1 me-2 btn-sm fw-bold">
                     Mi Panel ({getRoleLabel()})
                   </Link>
-                  <button onClick={handleLogout} className="btn btn-danger-custom rounded-pill px-3 py-1 btn-sm fw-bold">
+                  <button onClick={handleLogout} className="btn btn-danger rounded-pill px-3 py-1 btn-sm fw-bold">
                     Cerrar Sesión
                   </button>
                 </div>

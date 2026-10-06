@@ -26,7 +26,7 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
 function App() {
   return (
     <AuthProvider>
-      <Router>
+      <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <div className="d-flex flex-column min-vh-100 bg-light">
           <Navbar />
           <main className="flex-grow-1">

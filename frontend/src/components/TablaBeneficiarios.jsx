@@ -6,7 +6,14 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
   const { profile } = useAuth();
   const [beneficiarios, setBeneficiarios] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [showAllSectors, setShowAllSectors] = useState(false);
+  const [selectedSector, setSelectedSector] = useState('ALL');
+  const [showSectorModal, setShowSectorModal] = useState(false);
+  const [juntasList, setJuntasList] = useState([
+    'Junta Vecinal N°1 - San Joaquín Centro',
+    'Junta Vecinal N°5 - La Legua',
+    'Junta Vecinal N°12 - Germán Riesco',
+    'Junta Vecinal N°18 - La Castrina'
+  ]);
   const [selectedAdultModal, setSelectedAdultModal] = useState(null);
 
   // Búsqueda manual (no en tiempo real)
@@ -15,7 +22,39 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
 
   useEffect(() => {
     fetchBeneficiarios();
+    fetchJuntas();
   }, []);
+
+  const fetchJuntas = async () => {
+    try {
+      const { data } = await supabase.from('junta_vecinal').select('*');
+      const defaultJuntas = [
+        'Junta Vecinal N°1 - San Joaquín Centro',
+        'Junta Vecinal N°5 - La Legua',
+        'Junta Vecinal N°12 - Germán Riesco',
+        'Junta Vecinal N°18 - La Castrina'
+      ];
+      let names = [...defaultJuntas];
+      if (data && data.length > 0) {
+        const fetchedNames = data.map(j => j.nombre).filter(Boolean);
+        names = Array.from(new Set([...defaultJuntas, ...fetchedNames]));
+      }
+      setJuntasList(names);
+    } catch (err) {
+      console.error("Error al cargar sectores:", err);
+    }
+  };
+
+  useEffect(() => {
+    if (beneficiarios.length > 0) {
+      const bJuntas = beneficiarios
+        .map(b => (typeof b.junta_vecinal === 'object' ? b.junta_vecinal?.nombre : b.junta_vecinal))
+        .filter(Boolean);
+      if (bJuntas.length > 0) {
+        setJuntasList(prev => Array.from(new Set([...prev, ...bJuntas])));
+      }
+    }
+  }, [beneficiarios]);
 
   const fetchBeneficiarios = async () => {
     setLoading(true);
@@ -127,17 +166,32 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
     setActiveSearch('');
   };
 
-  const isEncargado = profile?.rol === 'jjvv' || onlyCurrentJJVV;
+  const isAdminOrSuperAdmin = profile?.rol === 'admin' || profile?.rol === 'superadmin';
+  const isEncargado = (profile?.rol === 'jjvv' || onlyCurrentJJVV) && !isAdminOrSuperAdmin;
   const userJjvvName = profile?.junta_vecinal || 'Junta Vecinal N°1';
 
   // 1. Filtrar por Junta Vecinal si aplica
   const listByScope = beneficiarios.filter(b => {
-    if (!isEncargado || showAllSectors) return true;
-    const jName = typeof b.junta_vecinal === 'object' ? (b.junta_vecinal?.nombre || '') : (b.junta_vecinal || '');
-    if (!jName) return true;
-    const lowerJname = jName.toLowerCase();
-    const lowerUserJjvv = userJjvvName.toLowerCase();
-    return lowerJname.includes('n°1') || lowerJname.includes('san joaquín centro') || lowerJname.includes(lowerUserJjvv);
+    // Si es Encargado JJVV, siempre restringido a su Junta Vecinal asignada
+    if (isEncargado) {
+      const jName = typeof b.junta_vecinal === 'object' ? (b.junta_vecinal?.nombre || '') : (b.junta_vecinal || '');
+      if (!jName) return true;
+      const lowerJname = jName.toLowerCase();
+      const lowerUserJjvv = userJjvvName.toLowerCase();
+      return lowerJname.includes('n°1') || lowerJname.includes('san joaquín centro') || lowerJname.includes(lowerUserJjvv);
+    }
+
+    // Si es Admin / SuperAdmin y tiene un sector seleccionado
+    if (isAdminOrSuperAdmin) {
+      if (selectedSector === 'ALL' || !selectedSector) return true;
+      const jName = typeof b.junta_vecinal === 'object' ? (b.junta_vecinal?.nombre || '') : (b.junta_vecinal || '');
+      if (!jName) return false;
+      const cleanJname = jName.toLowerCase().trim();
+      const cleanSelected = selectedSector.toLowerCase().trim();
+      return cleanJname === cleanSelected || cleanJname.includes(cleanSelected) || cleanSelected.includes(cleanJname);
+    }
+
+    return true;
   });
 
   // 2. Aplicar filtro de búsqueda manual
@@ -192,9 +246,9 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
           <h5 className="fw-bold mb-0">
             {filterAdultsOnly ? 'Nómina de Adultos Responsables' : 'Niños Registrados'}
           </h5>
-          {isEncargado && (
+          {isAdminOrSuperAdmin && (
             <small className="text-warning-emphasis fw-semibold">
-              {showAllSectors ? 'Mostrando todos los sectores' : 'Búsqueda restringida a tu Junta Vecinal'}
+              {selectedSector === 'ALL' ? 'Mostrando todos los sectores' : `Filtrado por: ${selectedSector}`}
             </small>
           )}
         </div>
@@ -213,17 +267,23 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
       </div>
 
       <div className="card-body p-4">
-        {/* Banner informativo de permisos */}
-        {isEncargado && (
-          <div className="alert alert-info py-2 px-3 mb-3 rounded-3 border-0 d-flex flex-wrap align-items-center justify-content-between gap-2 small">
+        {/* Banner de selección de sector para Administradores */}
+        {isAdminOrSuperAdmin && (
+          <div className="alert alert-info py-2 px-3 mb-3 rounded-3 border-0 d-flex flex-wrap align-items-center justify-content-between gap-2 small shadow-sm">
             <div>
-              <strong>Modo Encargado JJVV:</strong> {showAllSectors ? 'Viendo la nómina general de todos los sectores.' : 'Mostrando beneficiarios de tu Junta Vecinal.'}
+              <strong>Filtro de Sector (Admin):</strong>{' '}
+              {selectedSector === 'ALL' ? (
+                <span className="badge bg-primary fs-6 ms-1">Ver todos los sectores</span>
+              ) : (
+                <span className="badge bg-success fs-6 ms-1">{selectedSector}</span>
+              )}
             </div>
             <button
-              className="btn btn-sm btn-link text-info text-decoration-none fw-bold p-0"
-              onClick={() => setShowAllSectors(!showAllSectors)}
+              type="button"
+              className="btn btn-sm btn-primary rounded-pill px-3 fw-bold shadow-sm d-flex align-items-center gap-1"
+              onClick={() => setShowSectorModal(true)}
             >
-              {showAllSectors ? 'Filtrar por mi JJVV' : 'Ver todos los sectores'}
+              <span>🔍</span> Seleccionar Sector / Junta Vecinal
             </button>
           </div>
         )}
@@ -437,6 +497,99 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
                   type="button"
                   className="btn btn-secondary rounded-pill px-4 fw-bold"
                   onClick={() => setSelectedAdultModal(null)}
+                >
+                  Cerrar
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal para seleccionar sector / Junta Vecinal (Solo Admins) */}
+      {showSectorModal && (
+        <div
+          className="modal fade show d-block"
+          tabIndex="-1"
+          style={{ backgroundColor: 'rgba(0, 0, 0, 0.65)', zIndex: 1050 }}
+          onClick={() => setShowSectorModal(false)}
+        >
+          <div
+            className="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg"
+            style={{ maxWidth: '580px', width: '92%' }}
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="modal-content rounded-4 border-0 shadow-lg overflow-hidden">
+              <div className="modal-header bg-dark text-white p-3 px-4">
+                <h5 className="modal-title fw-bold mb-0 d-flex align-items-center gap-2">
+                  <span>🏢</span> Filtrar por Sector / Junta Vecinal
+                </h5>
+                <button
+                  type="button"
+                  className="btn-close btn-close-white"
+                  onClick={() => setShowSectorModal(false)}
+                ></button>
+              </div>
+              <div className="modal-body p-3 p-md-4">
+                <p className="text-secondary small mb-3">
+                  Selecciona la Junta Vecinal que deseas consultar o visualiza la nómina general de todos los sectores:
+                </p>
+
+                <div className="list-group rounded-3 shadow-sm">
+                  <button
+                    type="button"
+                    className={`list-group-item list-group-item-action d-flex align-items-center justify-content-between p-3 gap-3 text-start ${
+                      selectedSector === 'ALL' ? 'active bg-primary border-primary text-white fw-bold' : ''
+                    }`}
+                    onClick={() => {
+                      setSelectedSector('ALL');
+                      setShowSectorModal(false);
+                    }}
+                  >
+                    <div className="d-flex align-items-center gap-2">
+                      <span className="fs-5">🌐</span>
+                      <span className="fs-6">Ver todos los sectores (Nómina General)</span>
+                    </div>
+                    {selectedSector === 'ALL' && (
+                      <span className="badge bg-light text-primary border px-3 py-2 flex-shrink-0">
+                        Seleccionado
+                      </span>
+                    )}
+                  </button>
+
+                  {juntasList.map((jName, idx) => {
+                    const isSelected = selectedSector === jName;
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        className={`list-group-item list-group-item-action d-flex align-items-center justify-content-between p-3 gap-3 text-start ${
+                          isSelected ? 'active bg-primary border-primary text-white fw-bold' : ''
+                        }`}
+                        onClick={() => {
+                          setSelectedSector(jName);
+                          setShowSectorModal(false);
+                        }}
+                      >
+                        <div className="d-flex align-items-center gap-2">
+                          <span className="fs-5">📍</span>
+                          <span className="fs-6">{jName}</span>
+                        </div>
+                        {isSelected && (
+                          <span className="badge bg-light text-primary border px-3 py-2 flex-shrink-0">
+                            Seleccionado
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="modal-footer border-top bg-light p-3 px-4">
+                <button
+                  type="button"
+                  className="btn btn-secondary rounded-pill px-4 fw-bold shadow-sm"
+                  onClick={() => setShowSectorModal(false)}
                 >
                   Cerrar
                 </button>
