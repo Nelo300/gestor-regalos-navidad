@@ -31,4 +31,3 @@ Para ejercer cualquiera de estos derechos, el usuario o adulto responsable puede
 La Municipalidad ha implementado las medidas técnicas y organizativas necesarias y adecuadas para proteger los datos personales contra el acceso no autorizado, pérdida, destrucción o alteración accidental. El tratamiento de los datos de los menores de edad cuenta con medidas de seguridad reforzadas dada su naturaleza de datos especialmente protegidos.
 7. Consentimiento y Aceptación
 Al marcar la casilla "He leído y acepto la Política de Privacidad", el encargado de la Junta Vecinal o Jardín Infantil declara bajo su responsabilidad que cuenta con la autorización de los padres, tutores o adultos responsables para ingresar los datos de los menores en la plataforma, y acepta expresamente el tratamiento de los datos conforme a las finalidades y plazos descritos en este documento.
-

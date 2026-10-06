@@ -1,0 +1,17 @@
+Proyecto: gestor-regalos-navidad
+
+1. Objetivo
+
+Este documento describe el plan de pruebas a seguir previo a la demostración del primer prototípo funcional con capacidad de ingreso de datos. Tiene como objetivo principal validar los requerimientos funcionales y no funcionales, para asegurar la adherencia a las necesidades de negocio.
+
+2. Alcance
+
+El alcance está limitado a las funcionalidades desarrolladas durante la primera fase de desarrollo que comprende los primeros 3 sprints del trabajo siguiendo la metodología SCRUM. Funcionalidades expresadas en los requerimientos y las historias de usuarios que no fueron abordadas en dichos sprints no se consideran.
+
+3. Enfoque de las pruebas
+
+Para este primer ciclo se utilizarán principalmente se realizarán pruebas manuales, bajo un paradigma Agile Testing donde todos los miembros del equipo se involucran en la realización de las pruebas. Principalmente se realizarán pruebas unitarias, de exploración, de regresión, de seguridad y de usabilidad.
+
+4. Entregables
+
+Toda prueba deberá ser registrada en el archivo de hoja de cálculo "Casos de Pruebas" en el formato adecuado, archivo el cual se encuentra disponible en el almacenamiento compartido del equipo de trabajo. De ser necesario, un informe detallado deberá ser compartido por escrito por los canales de comunicación habituales.
