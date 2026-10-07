@@ -1,0 +1,69 @@
+Proyecto: gestor-regalos-navidad
+
+Este documento resume las principales amenazas identificadas y
+las medidas adoptadas para mitigarlas. La sección 2 lista
+amenazas adicionales y medidas recomendadas.
+
+1. Inyección SQL
+  Mitigación:
+  - Todo acceso a datos se hace mediante la librería supabase-js,
+    que utiliza consultas parametrizadas (no se concatena SQL).
+  - Si se crean funciones SQL (RPC), evitar SQL dinámico; usar
+    parámetros tipados.
+
+2. Manipulación del frontend
+  Descripción: un usuario puede modificar el código o las
+  peticiones del navegador para saltarse reglas o alterar datos.
+  Mitigación:
+  - Ninguna regla de negocio depende del frontend; todas las
+    validaciones se realizan en el backend.
+  - Políticas RLS (Row Level Security) estrictas, bajo el
+    principio de mínimo privilegio: cada rol solo accede a lo
+    estrictamente necesario.
+
+3. Ataques de denegación de servicio (DDoS)
+  Mitigación:
+  - El frontend se sirve desde una plataforma de hosting con CDN,
+    que incluye protección contra este tipo de ataques.
+  - Supabase provee protección en la capa de backend.
+
+4. Filtración de datos sensibles
+  Descripción: se manejan datos personales de adultos y de
+  menores de edad.
+  Mitigación:
+  - Sistema de logs detallado: cada acción queda asociada a la
+    identidad de quien la realizó.
+  - Separación de responsabilidades mediante múltiples roles, de
+    modo que ninguna persona concentre acceso total.
+  - El registro de acciones desincentiva la filtración
+    intencional por parte de usuarios con acceso legítimo.
+
+5. Interrupción del servicio / continuidad operacional
+  Mitigación:
+  - Existe un mecanismo de ingreso manual de información en masa.
+    Las operaciones (inscripción y entrega) pueden continuar
+    manualmente mientras se restablece el servicio, sin pérdida
+    de información ni de trazabilidad.
+
+6. Exposición de claves o secretos
+  Mitigación:
+  - En el frontend usar únicamente la clave "anon"/pública.
+  - Mantener secretos en variables de entorno del hosting, nunca
+    en el repositorio.
+  - Rotar claves si hay sospecha de exposición.
+
+7. Entrega fraudulenta o duplicada de regalos
+  Mitigación:
+  - Verificar identidad del adulto responsable al momento de la
+    entrega (cédula).
+  - Registrar cada entrega (quién, cuándo, quién entregó) y
+    bloquear una segunda entrega al mismo niño en el año.
+  - Control de stock para detectar diferencias.
+
+8. Alteración o eliminación de los logs
+  Mitigación:
+  - Tabla de auditoría de solo inserción (sin UPDATE/DELETE para
+    ningún rol de la aplicación).
+  - Revisión periódica de logs y alertas ante comportamientos
+    anómalos (descargas masivas, accesos fuera de horario).
+  - Limitar y registrar las exportaciones masivas de datos.
