@@ -9,11 +9,11 @@ Escenario 2 (Campaña ya existente): Dado que ya existe una campaña abierta par
 
 ID: HU-02 | Título: Inscripción de Beneficiario | Prioridad: Must 
 Enunciado:
-Como encargado de junta vecinal, quiero inscribir a un niño en el sistema, para que reciba su regalo a final de año. 
+Como encargado de junta vecinal, quiero inscribir a un niño en el sistema mediante el escaneo del código QR del carnet del adulto responsable o ingreso manual, permitiendo RUT o IPE para el niño, para que este reciba su regalo a final de año. 
 Criterios de Aceptación: 
-Escenario 1 (Inscripción exitosa): Dado que el encargado ha iniciado sesión y el adulto representante de un niño ha solicitado su inscripción, cuando el encargado ingrese los datos, entonces el sistema registrará la inscripción. 
-Escenario 2 (Datos inválidos): Dado que los RUT proporcionados no son válidos o el niño no pertenece a los rangos de edad adecuados, cuando el encargado ingrese los datos, entonces el sistema bloquea la acción y muestra una alerta: "Los datos ingresados no son válidos". 
-Escenario 3 (Inscripción duplicada): Dado que el niño ya fué inscrito con anterioridad, cuando el encargado ingrese los datos, entonces el sistema bloquea la acción y muestra una alerta: "Este niño ya fue inscrito" junto a la fecha de inscripción y el nombre del adulto responsable. 
+Escenario 1 (Inscripción exitosa con escaneo QR de adulto y RUT/IPE de niño): Dado que el encargado ha iniciado sesión y el adulto representante presenta su cédula de identidad, cuando el encargado escanea el código QR del reverso del carnet del adulto responsable (o selecciona ingresar datos manualmente) e ingresa el RUT o IPE del niño/a junto a su nombre y edad válida, entonces el sistema registrará la inscripción exitosamente. 
+Escenario 2 (Datos inválidos): Dado que el RUT o IPE proporcionado no es válido o el niño no pertenece a los rangos de edad adecuados (0 a 15 años), cuando el encargado intente avanzar, entonces el sistema bloquea la acción y muestra una alerta: "Los datos ingresados no son válidos". 
+Escenario 3 (Inscripción duplicada): Dado que el niño (por RUT o IPE) ya fue inscrito con anterioridad en la campaña activa, cuando el encargado ingrese los datos, entonces el sistema bloquea la acción y muestra una alerta: "Este niño ya fue inscrito" junto a la información de inscripción. 
 
 ID: HU-03 | Título: Selección de regalos | Prioridad: Must 
 Enunciado: 
@@ -81,3 +81,10 @@ Criterios de aceptación: Dado que el administrador ha iniciado sesion con rol a
 ID: HU-14 | Título: Estimación de regalos | Prioridad: Could
 Enunciado: Como administrador, quiero poder estimar la cantidad de regalos que será necesario comprar para tomar desiciones acordes.
 Criterios de aceptación: Dado que el administrador ha iniciado sesión con rol autorizado y las inscripciones hayan iniciado, cuando el administrador selecciona una campaña en la interfaz, entonces el sistema mostrará estimaciones de inscripciones, cantidad de regalos por tipo y costes para la campaña actual.
+
+ID: HU-15 | Título: Inscripción de beneficiario con datos del tutor manuales | Prioridad: Could
+Enunciado: 
+Como encargado de junta vecinal, quiero inscribir manualmente a un niño en el sistema, para que reciba su regalo a final de año. De manera opcional, el encargado puede anotar los datos del carnet del adulto responsable de manera manual.
+Criterios de Aceptación:
+Escenario 1 (Inscripción exitosa): Dado que el encargado ha iniciado sesión y el adulto representante de un niño ha solicitado su inscripción, cuando el encargado ingrese manualmente los datos del niño y del tutor, entonces el sistema registrará la inscripción.
+Escenario 2 (Datos inválidos): Dado que los RUT proporcionados no son válidos o el niño no pertenece a los rangos de edad adecuados, cuando el encargado ingrese los datos, entonces el sistema bloquea la acción y muestra una alerta: "Los datos ingresados no son válidos".

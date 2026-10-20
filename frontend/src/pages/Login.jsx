@@ -3,18 +3,25 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
 import { useAuth } from '../context/AuthContext';
 
+import ModalCambioPassword from '../components/ModalCambioPassword';
+
 export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loadingMsg, setLoadingMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [showPasswordChangeModal, setShowPasswordChangeModal] = useState(false);
   
   const navigate = useNavigate();
-  const { profile, session, loginAsDemo } = useAuth();
+  const { profile, session, loginAsDemo, logout } = useAuth();
 
-  // Redirigir automáticamente según el rol cuando hay sesión activa
+  // Redirigir automáticamente según el rol cuando hay sesión activa y no requiere cambio de contraseña
   useEffect(() => {
     if (session && profile) {
+      if (profile.primer_ingreso || profile.debe_cambiar_password) {
+        setShowPasswordChangeModal(true);
+        return;
+      }
       if (profile.rol === 'superadmin') {
         navigate('/dashboard-superadmin');
       } else if (profile.rol === 'admin') {
@@ -46,8 +53,18 @@ export default function Login() {
     }
   };
 
-  const handleDemoAccess = (rol, nombre) => {
-    loginAsDemo(rol, nombre);
+  const handleDemoAccess = (rol, nombre, extra = {}) => {
+    loginAsDemo(rol, nombre, extra);
+  };
+
+  const handlePasswordChanged = () => {
+    setShowPasswordChangeModal(false);
+    navigate('/dashboard-jjvv');
+  };
+
+  const handleClosePasswordModal = async () => {
+    setShowPasswordChangeModal(false);
+    await logout();
   };
 
   return (
@@ -120,7 +137,7 @@ export default function Login() {
               <button 
                 type="button" 
                 className="btn btn-sm btn-outline-success rounded-pill fw-bold"
-                onClick={() => handleDemoAccess('jjvv', 'Jefe JJVV Sector 1')}
+                onClick={() => handleDemoAccess('jjvv', 'Jefe JJVV Sector 1 (Activo)', { primer_ingreso: false })}
               >
                 Jefe JJVV
               </button>
@@ -128,6 +145,13 @@ export default function Login() {
           </div>
         </div>
       </div>
+
+      {showPasswordChangeModal && (
+        <ModalCambioPassword
+          onPasswordChanged={handlePasswordChanged}
+          onClose={handleClosePasswordModal}
+        />
+      )}
     </div>
   );
 }

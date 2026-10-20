@@ -107,7 +107,9 @@ export default function GestionUsuarios() {
           .insert([{
             user_id: newUserId,
             nombre: nombreTrim,
-            rol: formData.rol
+            rol: formData.rol,
+            primer_ingreso: formData.rol === 'jjvv',
+            debe_cambiar_password: formData.rol === 'jjvv'
           }]);
 
         if (errPerfil) {
@@ -123,21 +125,46 @@ export default function GestionUsuarios() {
         }
       }
 
+      const juntaNombre = formData.rol === 'jjvv'
+        ? (juntas.find(j => String(j.id) === String(formData.junta_vecinal_id))?.nombre || 'Junta Vecinal')
+        : '-';
+
       const nuevoUsuario = {
-        id: Date.now(),
+        id: newUserId || Date.now(),
+        user_id: newUserId || `local-${Date.now()}`,
         nombre: nombreTrim,
         email: emailTrim,
         rol: formData.rol,
-        junta_vecinal: formData.rol === 'jjvv'
-          ? (juntas.find(j => String(j.id) === String(formData.junta_vecinal_id))?.nombre || 'Junta Vecinal')
-          : '-'
+        junta_vecinal_id: formData.rol === 'jjvv' ? String(formData.junta_vecinal_id) : undefined,
+        junta_vecinal: juntaNombre,
+        primer_ingreso: formData.rol === 'jjvv',
+        debe_cambiar_password: formData.rol === 'jjvv'
       };
 
       const updated = [nuevoUsuario, ...usuarios];
       setUsuarios(updated);
       localStorage.setItem('usuarios_locales', JSON.stringify(updated));
 
-      setStatus({ type: 'success', text: `Usuario (${formData.rol.toUpperCase()}) creado y registrado exitosamente.` });
+      // Sincronizar en jjvv_locales para reflejar múltiples encargados por JJVV
+      if (formData.rol === 'jjvv') {
+        const currentJJVV = JSON.parse(localStorage.getItem('jjvv_locales') || '[]');
+        const updatedJJVV = currentJJVV.map(j => {
+          if (String(j.id) === String(formData.junta_vecinal_id) || j.nombre === juntaNombre) {
+            const prev = Array.isArray(j.encargados) ? j.encargados : (j.encargado ? [j.encargado] : []);
+            return {
+              ...j,
+              encargados: Array.from(new Set([...prev, nombreTrim]))
+            };
+          }
+          return j;
+        });
+        localStorage.setItem('jjvv_locales', JSON.stringify(updatedJJVV));
+      }
+
+      setStatus({
+        type: 'success',
+        text: `Usuario (${formData.rol.toUpperCase()}) creado exitosamente.${formData.rol === 'jjvv' ? ' Deberá definir su contraseña definitiva en su primer inicio de sesión.' : ''}`
+      });
       setFormData(prev => ({
         ...prev,
         nombre: '',

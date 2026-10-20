@@ -31,11 +31,14 @@ Cambio de Django a Supabase (sacamos ventaja de SCRUM), creación del frontend, 
 
 ## Sprint 3
 
-### Sprnt Backlog
-(Trello)
+### Sprint Backlog
+HU-15 - Inscripción de beneficiario con datos del tutor manuales
+Soporte de múltiples encargados por Junta Vecinal
+Escáner QR reverso carnet Adulto Responsable (HU-02) e ingreso IPE para niños
+Cambio de contraseña en primer ingreso (HU-11)
 
 ### Notas
-Actual, principalmente es arreglo de errores, documentación y aplicación de feedback.
+Actual, implementación de escáner QR de carnet para adulto, ingreso manual opcional (HU-15), soporte de IPE y gestión multi-encargado.
 
 
-_Última actualización: 2026-10-04_
+_Última actualización: 2026-10-19_

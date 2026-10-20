@@ -2,7 +2,6 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import Hero from '../components/Hero';
 import NosotrosGallery from '../components/NosotrosGallery';
-import SearchBox from '../components/SearchBox';
 
 export default function Home() {
   return (
@@ -13,9 +12,6 @@ export default function Home() {
       <div className="bg-dark text-white text-center py-3 fs-6">
         Bienvenidos al portal oficial de la Municipalidad San Joaquín - Todo sobre nuestras actividades y campañas solidarias.
       </div>
-      
-      {/* Buscador de Inscripción de Niños/as en la Página Principal */}
-      <SearchBox />
       
       <NosotrosGallery />
       

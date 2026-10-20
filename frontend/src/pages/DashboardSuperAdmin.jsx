@@ -4,6 +4,7 @@ import GestionJJVV from '../components/GestionJJVV';
 import GestionCampanias from '../components/GestionCampanias';
 import TablaBeneficiarios from '../components/TablaBeneficiarios';
 import FormularioNiño from '../components/FormularioNiño';
+import GestionEncargados from '../components/GestionEncargados';
 
 export default function DashboardSuperAdmin() {
   const [activeTab, setActiveTab] = useState('usuarios');
@@ -26,7 +27,17 @@ export default function DashboardSuperAdmin() {
             onClick={() => setActiveTab('usuarios')}
           >
             <h6 className="fw-bold mb-1">Usuarios y Roles</h6>
-            <small className={activeTab === 'usuarios' ? 'text-white-50' : 'text-muted'}>Crear Admins y Jefes JJVV</small>
+            <small className={activeTab === 'usuarios' ? 'text-white-50' : 'text-muted'}>Crear Admins y Roles</small>
+          </button>
+        </div>
+
+        <div className="col-md-4 col-lg">
+          <button
+            className={`card h-100 shadow-sm border-0 w-100 text-start p-3 ${activeTab === 'encargados' ? 'bg-danger text-white' : 'glass text-dark'}`}
+            onClick={() => setActiveTab('encargados')}
+          >
+            <h6 className="fw-bold mb-1">Encargados JJVV</h6>
+            <small className={activeTab === 'encargados' ? 'text-white-50' : 'text-muted'}>Gestión de Personal JJVV</small>
           </button>
         </div>
 
@@ -36,7 +47,7 @@ export default function DashboardSuperAdmin() {
             onClick={() => setActiveTab('campanias')}
           >
             <h6 className="fw-bold mb-1">Campañas</h6>
-            <small className={activeTab === 'campanias' ? 'text-white-50' : 'text-muted'}>Validar Campaña Única Activa</small>
+            <small className={activeTab === 'campanias' ? 'text-white-50' : 'text-muted'}>Campaña Única Activa</small>
           </button>
         </div>
 
@@ -55,8 +66,8 @@ export default function DashboardSuperAdmin() {
             className={`card h-100 shadow-sm border-0 w-100 text-start p-3 ${activeTab === 'beneficiarios' ? 'bg-danger text-white' : 'glass text-dark'}`}
             onClick={() => setActiveTab('beneficiarios')}
           >
-            <h6 className="fw-bold mb-1">Beneficiarios Globales</h6>
-            <small className={activeTab === 'beneficiarios' ? 'text-white-50' : 'text-muted'}>Ver Nómina General</small>
+            <h6 className="fw-bold mb-1">Beneficiarios</h6>
+            <small className={activeTab === 'beneficiarios' ? 'text-white-50' : 'text-muted'}>Nómina RUT / IPE</small>
           </button>
         </div>
 
@@ -74,6 +85,7 @@ export default function DashboardSuperAdmin() {
       {/* Vista Dinámica según Tab seleccionada */}
       <div>
         {activeTab === 'usuarios' && <GestionUsuarios />}
+        {activeTab === 'encargados' && <GestionEncargados />}
         {activeTab === 'campanias' && <GestionCampanias />}
         {activeTab === 'jjvv' && <GestionJJVV />}
         {activeTab === 'beneficiarios' && <TablaBeneficiarios />}

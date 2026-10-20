@@ -14,7 +14,6 @@ entity junta_vecinal {
   --
   nombre : TEXT
   territorio : TEXT
-  encargado_id : INT8 <<FK, unique>>
 }
 
 entity perfil_usuario {
@@ -22,6 +21,10 @@ entity perfil_usuario {
   --
   usuario_id : <<FK, unique>>
   nombre: TEXT
+  rol: VARCHAR(20)
+  junta_vecinal_id : INT8 <<FK>>
+  primer_ingreso : BOOLEAN
+  debe_cambiar_password : BOOLEAN
 }
 
 entity auth.users {
@@ -38,12 +41,15 @@ entity adulto_responsable {
   * rut : VARCHAR(12) <<unique>>
   nombre : TEXT
   contacto : TEXT
+  origen_datos : VARCHAR(20) ' QR_CARNET o MANUAL
+  serial_cedula : VARCHAR(30)
 }
 
 entity beneficiario {
   * id : INT8 <<PK>>
   --
-  * rut : VARCHAR(12) <<unique>>
+  * identificador : VARCHAR(20) <<unique>>
+  tipo_identificacion : tipo_id_enum ' RUT o IPE
   nombre : TEXT
   edad : INT2
   sexo : sexo_enum
@@ -55,6 +61,10 @@ note left of beneficiario
 enum sexo_enum {
   M
   F
+}
+enum tipo_id_enum {
+  RUT
+  IPE
 }
 end note
 
@@ -94,7 +104,7 @@ note right of inscripcion
 end note
 
 ' Relaciones
-junta_vecinal ||--o| perfil_usuario : encargado
+junta_vecinal ||--o{ perfil_usuario : "tiene varios encargados"
 perfil_usuario ||-right-|| auth.users : usuario
 beneficiario }o--|| junta_vecinal : junta_vecinal
 beneficiario }o--|| adulto_responsable : adulto_responsable

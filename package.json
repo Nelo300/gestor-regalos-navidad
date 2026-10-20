@@ -1,0 +1,11 @@
+{
+  "name": "gestor-regalos-navidad",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Portal de gestión de regalos navideños para la Municipalidad de San Joaquín",
+  "scripts": {
+    "dev": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "preview": "npm --prefix frontend run preview"
+  }
+}

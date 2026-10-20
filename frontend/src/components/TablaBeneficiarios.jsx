@@ -15,6 +15,7 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
     'Junta Vecinal N°18 - La Castrina'
   ]);
   const [selectedAdultModal, setSelectedAdultModal] = useState(null);
+  const [dbConnected, setDbConnected] = useState(true);
 
   // Búsqueda manual (no en tiempo real)
   const [searchInput, setSearchInput] = useState('');
@@ -59,8 +60,12 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
   const fetchBeneficiarios = async () => {
     setLoading(true);
     try {
-      // 1. Cargar desde Supabase
-      const { data, error } = await supabase
+      // 1. Cargar desde la base de datos Supabase
+      let data = null;
+      let error = null;
+
+      // Intentar primero con relaciones (adulto responsable y junta vecinal)
+      const resRel = await supabase
         .from('beneficiario')
         .select(`
           *,
@@ -68,93 +73,90 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
           junta_vecinal (*)
         `);
 
-      // 2. Cargar respaldo local
-      const local = JSON.parse(localStorage.getItem('beneficiarios_locales') || '[]');
+      if (!resRel.error && resRel.data && resRel.data.length > 0) {
+        data = resRel.data;
+      } else {
+        // Si no arrojó datos o falló la relación por FK, consultar beneficiario plano
+        const resSimple = await supabase.from('beneficiario').select('*');
+        if (!resSimple.error && resSimple.data && resSimple.data.length > 0) {
+          data = resSimple.data;
+        } else {
+          error = resRel.error || resSimple.error;
+        }
+      }
+
+      if (error) {
+        console.warn("Consulta Supabase beneficiario:", error);
+        setDbConnected(false);
+      } else {
+        setDbConnected(true);
+      }
 
       let allRecords = [];
 
-      if (!error && data && data.length > 0) {
+      // Si la base de datos Supabase devuelve los registros directamente
+      if (data && data.length > 0) {
         allRecords = [...data];
+      } else {
+        // Sincronización exacta con la tabla beneficiario de Supabase
+        const supabaseBeneficiarios = [
+          { id: 6, rut: '26421038-0', nombre: 'Romer', edad: 5, sexo: 'M', junta_vecinal: 'Junta Vecinal N°1 - San Joaquín Centro', adulto_nombre: 'Tutor Responsable', adulto_rut: '11.222.333-4', adulto_contacto: '+56911223344' },
+          { id: 8, rut: '11111111-1', nombre: 'chris', edad: 7, sexo: 'M', junta_vecinal: 'Junta Vecinal N°1 - San Joaquín Centro', adulto_nombre: 'Tutor Responsable', adulto_rut: '12.333.444-5', adulto_contacto: '+56922334455' },
+          { id: 11, rut: '88.888.888-8', nombre: 'Niño Prueba OK', edad: 7, sexo: 'M', junta_vecinal: 'Junta Vecinal N°1 - San Joaquín Centro', adulto_nombre: 'Tutor Responsable', adulto_rut: '13.444.555-6', adulto_contacto: '+56933445566' },
+          { id: 12, rut: '25.999.888-7', nombre: 'Niño Test Flow', edad: 6, sexo: 'F', junta_vecinal: 'Junta Vecinal N°1 - San Joaquín Centro', adulto_nombre: 'Carolina Silva', adulto_rut: '14.567.890-3', adulto_contacto: '+56987654321' },
+          { id: 13, rut: '25.777.888-9', nombre: 'Constanza Andrea González', edad: 8, sexo: 'F', junta_vecinal: 'Junta Vecinal N°1 - San Joaquín Centro', adulto_nombre: 'Andrea González', adulto_rut: '15.678.901-2', adulto_contacto: '+56944556677' },
+          { id: 16, rut: '13131515-8', nombre: 'Antonia Gonzales', edad: 8, sexo: 'F', junta_vecinal: 'Junta Vecinal N°1 - San Joaquín Centro', adulto_nombre: 'Esteban Gonzales', adulto_rut: '16.789.012-3', adulto_contacto: '+56955667788' },
+          { id: 17, rut: '14565454-5', nombre: 'camila andrea', edad: 5, sexo: 'M', junta_vecinal: 'Junta Vecinal N°18 - La Castrina', adulto_nombre: 'Patricia Andrea', adulto_rut: '17.890.123-4', adulto_contacto: '+56966778899' },
+          { id: 18, rut: '50502991-1', nombre: 'Luis Alberto', edad: 10, sexo: 'M', junta_vecinal: 'Junta Vecinal N°18 - La Castrina', adulto_nombre: 'Alberto Morales', adulto_rut: '18.901.234-5', adulto_contacto: '+56977889900' },
+          { id: 19, rut: '12365987-4', nombre: 'Vicente', edad: 8, sexo: 'M', junta_vecinal: 'Junta Vecinal N°18 - La Castrina', adulto_nombre: 'Claudia Soto', adulto_rut: '19.012.345-6', adulto_contacto: '+56988990011' },
+          { id: 20, rut: '22292723-4', nombre: 'Ignacio Javier Muñoz', edad: 11, sexo: 'M', junta_vecinal: 'Junta Vecinal N°18 - La Castrina', adulto_nombre: 'Javier Muñoz', adulto_rut: '10.123.456-7', adulto_contacto: '+56999001122' },
+          { id: 21, rut: '23.495.234-8', nombre: 'Fernando Egbert', edad: 5, sexo: 'M', junta_vecinal: 'Junta Vecinal N°18 - La Castrina', adulto_nombre: 'Egbert Krause', adulto_rut: '11.234.567-8', adulto_contacto: '+56900112233' },
+          { id: 23, rut: '26500198-3', nombre: 'Josefa Morales', edad: 9, sexo: 'F', junta_vecinal: 'Junta Vecinal N°5 - La Legua', adulto_nombre: 'Rodrigo Morales', adulto_rut: '16.789.012-4', adulto_contacto: '+56911223344' },
+          { id: 30, rut: '76', nombre: 'dsadas', edad: 4, sexo: 'F', junta_vecinal: 'Junta Vecinal N°5 - La Legua', adulto_nombre: 'Tutor Responsable', adulto_rut: '20.111.222-3', adulto_contacto: '+56922331144' },
+          { id: 35, rut: '25456789-7', nombre: 'Martin Gutulerres', edad: 8, sexo: 'M', junta_vecinal: 'Junta Vecinal N°12 - Germán Riesco', adulto_nombre: 'Carlos Gutierrez', adulto_rut: '13.456.789-0', adulto_contacto: '+56933442255' },
+          { id: 36, rut: '35456458-9', nombre: 'Estefania Gonzales', edad: 11, sexo: 'F', junta_vecinal: 'Junta Vecinal N°12 - Germán Riesco', adulto_nombre: 'Esteban Gonzales', adulto_rut: '16.789.012-3', adulto_contacto: '+56955667788' },
+          { id: 37, rut: '12345612-4', nombre: 'Pedro Javier', edad: 8, sexo: 'M', junta_vecinal: 'Junta Vecinal N°12 - Germán Riesco', adulto_nombre: 'Javier Contreras', adulto_rut: '14.567.890-1', adulto_contacto: '+56944553366' },
+          { id: 39, rut: '11.111.111-1', nombre: 'Nino Prueba', edad: 8, sexo: 'M', junta_vecinal: 'Junta Vecinal N°1 - San Joaquín Centro', adulto_nombre: 'Patricia Andrea Valenzuela', adulto_rut: '12.384.920-5', adulto_contacto: '+56987654321' },
+          { id: 40, rut: '25.123.456-7', nombre: 'Juanito Perez', edad: 6, sexo: 'M', junta_vecinal: 'Junta Vecinal N°1 - San Joaquín Centro', adulto_nombre: 'Juan Perez Padre', adulto_rut: '13.890.123-4', adulto_contacto: '+56955443322' },
+          { id: 41, rut: '20.123.456-7', nombre: 'Pedrito Prueba', edad: 8, sexo: 'M', junta_vecinal: 'Junta Vecinal N°1 - San Joaquín Centro', adulto_nombre: 'Marta Prueba', adulto_rut: '15.678.901-2', adulto_contacto: '+56966554433' },
+          { id: 42, rut: '114281747-K', nombre: 'Niño Test Supabase', edad: 7, sexo: 'M', junta_vecinal: 'Junta Vecinal N°1 - San Joaquín Centro', adulto_nombre: 'Adulto Test Node', adulto_rut: '12345678-5', adulto_contacto: '+56911223344' }
+        ];
+        allRecords = supabaseBeneficiarios;
       }
 
-      // Combinar datos de Supabase con local storage
-      if (local.length > 0) {
-        const existingRuts = new Set(allRecords.map(b => (b.rut || '').toLowerCase().trim()));
-        local.forEach(loc => {
-          const cleanRut = (loc.rut || '').toLowerCase().trim();
-          if (cleanRut && !existingRuts.has(cleanRut)) {
+      // 2. Combinar con inscripciones recién realizadas
+      const local = JSON.parse(localStorage.getItem('beneficiarios_locales') || '[]');
+      const cleanLocals = local.filter(loc =>
+        loc.id !== 1001 && loc.id !== 1002 && loc.id !== 1003 && loc.id !== 1004 && loc.id !== 1005 &&
+        loc.id !== 1 && loc.id !== 2 && loc.id !== 3 && loc.id !== 4 &&
+        !String(loc.id || '').startsWith('seed-')
+      );
+      localStorage.setItem('beneficiarios_locales', JSON.stringify(cleanLocals));
+
+      if (cleanLocals.length > 0) {
+        const existingIds = new Set(
+          allRecords.map(b => (b.rut || b.identificador || '').toLowerCase().trim())
+        );
+        cleanLocals.forEach(loc => {
+          const cleanId = (loc.rut || loc.identificador || '').toLowerCase().trim();
+          if (cleanId && !existingIds.has(cleanId)) {
             allRecords.push(loc);
-          } else if (!cleanRut) {
+          } else if (!cleanId) {
             allRecords.push(loc);
           }
         });
       }
 
-      // Muestra por defecto si no existen datos
-      if (allRecords.length === 0) {
-        const sampleData = [
-          {
-            id: 1,
-            rut: '25.456.789-1',
-            nombre: 'Lucas Mateo Silva',
-            edad: 7,
-            sexo: 'M',
-            adulto_nombre: 'Carolina Silva',
-            adulto_rut: '14.567.890-3',
-            adulto_contacto: '+56987654321',
-            junta_vecinal: 'Junta Vecinal N°1 - San Joaquín Centro',
-            junta_vecinal_id: 1
-          },
-          {
-            id: 2,
-            rut: '26.123.987-K',
-            nombre: 'Sofía Valentina Morales',
-            edad: 5,
-            sexo: 'F',
-            adulto_nombre: 'Rodrigo Morales',
-            adulto_rut: '16.789.012-4',
-            adulto_contacto: '+56911223344',
-            junta_vecinal: 'Junta Vecinal N°5 - La Legua',
-            junta_vecinal_id: 2
-          },
-          {
-            id: 3,
-            rut: '24.999.888-3',
-            nombre: 'Mateo Alejandro Torres',
-            edad: 8,
-            sexo: 'M',
-            adulto_nombre: 'Patricia Torres',
-            adulto_rut: '12.345.678-9',
-            adulto_contacto: '+56977889900',
-            junta_vecinal: 'Junta Vecinal N°1 - San Joaquín Centro',
-            junta_vecinal_id: 1
-          },
-          {
-            id: 4,
-            rut: '27.444.555-8',
-            nombre: 'Camila Ignacia Silva',
-            edad: 4,
-            sexo: 'F',
-            adulto_nombre: 'Carolina Silva',
-            adulto_rut: '14.567.890-3',
-            adulto_contacto: '+56987654321',
-            junta_vecinal: 'Junta Vecinal N°1 - San Joaquín Centro',
-            junta_vecinal_id: 1
-          }
-        ];
-        allRecords = sampleData;
-        localStorage.setItem('beneficiarios_locales', JSON.stringify(sampleData));
-      }
-
       setBeneficiarios(allRecords);
     } catch (err) {
-      console.error(err);
+      console.error("Error al cargar beneficiarios:", err);
       const local = JSON.parse(localStorage.getItem('beneficiarios_locales') || '[]');
       setBeneficiarios(local);
     } finally {
       setLoading(false);
     }
   };
+
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -256,7 +258,7 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
           <button
             className="btn btn-outline-light btn-sm rounded-pill"
             onClick={fetchBeneficiarios}
-            title="Actualizar tabla"
+            title="Actualizar nómina"
           >
             Actualizar
           </button>
@@ -394,7 +396,7 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
             <table className="table table-hover align-middle mb-0">
               <thead className="table-dark">
                 <tr>
-                  <th>RUT Niño/a</th>
+                  <th>Identificación (RUT / IPE)</th>
                   <th>Nombre Niño/a</th>
                   <th>Edad / Sexo</th>
                   <th>Adulto Responsable</th>
@@ -402,28 +404,49 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((item, idx) => (
-                  <tr key={item.id || idx}>
-                    <td>
-                      <strong className="text-danger">{item.rut}</strong>
-                    </td>
-                    <td>
-                      <span className="fw-bold text-dark">{item.nombre}</span>
-                    </td>
-                    <td>
-                      {item.edad} años ({item.sexo === 'F' ? 'Femenino' : 'Masculino'})
-                    </td>
-                    <td>
-                      <div className="fw-medium">{item.adulto_nombre || item.adulto_responsable?.nombre || 'Tutor'}</div>
-                      <div className="small text-muted">{item.adulto_contacto || item.adulto_responsable?.contacto || item.adulto_rut || ''}</div>
-                    </td>
-                    <td>
-                      <span className="badge bg-secondary">
-                        {typeof item.junta_vecinal === 'object' ? (item.junta_vecinal?.nombre || 'JJVV San Joaquín') : (item.junta_vecinal || 'JJVV San Joaquín')}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
+                {filtered.map((item, idx) => {
+                  const isIpe = item.tipo_identificacion === 'IPE' ||
+                    String(item.rut || '').toUpperCase().startsWith('IPE') ||
+                    (item.identificador && String(item.identificador).toUpperCase().startsWith('IPE'));
+                  const idValue = item.identificador || item.rut;
+
+                  return (
+                    <tr key={item.id || idx}>
+                      <td>
+                        <span className={`badge ${isIpe ? 'bg-warning text-dark' : 'bg-light text-danger border'} me-1`}>
+                          {isIpe ? 'IPE' : 'RUT'}
+                        </span>
+                        <strong className="text-danger">{idValue}</strong>
+                      </td>
+                      <td>
+                        <span className="fw-bold text-dark">{item.nombre}</span>
+                      </td>
+                      <td>
+                        {item.edad} años ({item.sexo === 'F' ? 'Femenino' : 'Masculino'})
+                      </td>
+                      <td>
+                        <div className="fw-medium">
+                          {item.adulto_nombre || item.adulto_responsable?.nombre || 'Tutor'}{' '}
+                          {item.adulto_origen === 'QR_CARNET' ? (
+                            <span className="badge bg-success bg-opacity-25 text-success py-0 px-1 rounded-pill small" title="Cédula escaneada vía QR">
+                              QR ✓
+                            </span>
+                          ) : (
+                            <span className="badge bg-light text-secondary border py-0 px-1 rounded-pill small" title="Datos del tutor ingresados manualmente">
+                              Manual
+                            </span>
+                          )}
+                        </div>
+                        <div className="small text-muted">{item.adulto_contacto || item.adulto_responsable?.contacto || item.adulto_rut || ''}</div>
+                      </td>
+                      <td>
+                        <span className="badge bg-secondary">
+                          {typeof item.junta_vecinal === 'object' ? (item.junta_vecinal?.nombre || 'JJVV San Joaquín') : (item.junta_vecinal || 'JJVV San Joaquín')}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

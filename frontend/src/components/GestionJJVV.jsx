@@ -4,7 +4,7 @@ import { supabase } from '../supabaseClient';
 export default function GestionJJVV() {
   const [juntas, setJuntas] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [formData, setFormData] = useState({ nombre: '', territorio: '', encargado: '' });
+  const [formData, setFormData] = useState({ nombre: '', territorio: '' });
   const [msg, setMsg] = useState({ type: '', text: '' });
 
   useEffect(() => {
@@ -15,6 +15,7 @@ export default function GestionJJVV() {
     setLoading(true);
     try {
       const { data, error } = await supabase.from('junta_vecinal').select('*');
+
       if (!error && data && data.length > 0) {
         setJuntas(data);
         localStorage.setItem('jjvv_locales', JSON.stringify(data));
@@ -22,10 +23,26 @@ export default function GestionJJVV() {
         const local = JSON.parse(localStorage.getItem('jjvv_locales') || '[]');
         if (local.length === 0) {
           const defaultJJVV = [
-            { id: 1, nombre: 'Junta Vecinal N°1 - San Joaquín Centro', territorio: 'Unidad Vecinal 1', encargado: 'Carlos Silva' },
-            { id: 2, nombre: 'Junta Vecinal N°5 - La Legua', territorio: 'Unidad Vecinal 5', encargado: 'Ana Morales' },
-            { id: 3, nombre: 'Junta Vecinal N°12 - Germán Riesco', territorio: 'Unidad Vecinal 12', encargado: 'Roberto Gómez' },
-            { id: 4, nombre: 'Junta Vecinal N°18 - La Castrina', territorio: 'Unidad Vecinal 18', encargado: 'Elena Fuentes' }
+            {
+              id: 1,
+              nombre: 'Junta Vecinal N°1 - San Joaquín Centro',
+              territorio: 'Unidad Vecinal 1'
+            },
+            {
+              id: 2,
+              nombre: 'Junta Vecinal N°5 - La Legua',
+              territorio: 'Unidad Vecinal 5'
+            },
+            {
+              id: 3,
+              nombre: 'Junta Vecinal N°12 - Germán Riesco',
+              territorio: 'Unidad Vecinal 12'
+            },
+            {
+              id: 4,
+              nombre: 'Junta Vecinal N°18 - La Castrina',
+              territorio: 'Unidad Vecinal 18'
+            }
           ];
           setJuntas(defaultJJVV);
           localStorage.setItem('jjvv_locales', JSON.stringify(defaultJJVV));
@@ -46,7 +63,6 @@ export default function GestionJJVV() {
 
     const nombreTrim = formData.nombre.trim();
     const territorioTrim = formData.territorio.trim();
-    const encargadoTrim = formData.encargado.trim() || 'Por Asignar';
 
     if (!nombreTrim || !territorioTrim) {
       setMsg({ type: 'danger', text: 'El nombre y territorio son obligatorios.' });
@@ -61,7 +77,7 @@ export default function GestionJJVV() {
         .ilike('nombre', nombreTrim);
 
       if (!errCheck && existingJJVV && existingJJVV.length > 0) {
-        setMsg({ type: 'warning', text: `Ya existe una Junta Vecinal con el nombre "${nombreTrim}" en la base de datos.` });
+        setMsg({ type: 'warning', text: `Ya existe una Junta Vecinal con el nombre "${nombreTrim}".` });
         return;
       }
 
@@ -74,30 +90,20 @@ export default function GestionJJVV() {
         }])
         .select();
 
-      if (errInsert) {
-        if (errInsert.code === '42501') {
-          setMsg({
-            type: 'danger',
-            text: `Error de Permisos.`
-          });
-          return;
-        }
-        throw errInsert;
-      }
-
-      const recordToSave = newJJVV && newJJVV.length > 0 ? { ...newJJVV[0], encargado: encargadoTrim } : {
-        id: Date.now(),
-        nombre: nombreTrim,
-        territorio: territorioTrim,
-        encargado: encargadoTrim
-      };
+      const recordToSave = newJJVV && newJJVV.length > 0
+        ? newJJVV[0]
+        : {
+            id: Date.now(),
+            nombre: nombreTrim,
+            territorio: territorioTrim
+          };
 
       const updated = [recordToSave, ...juntas];
       setJuntas(updated);
       localStorage.setItem('jjvv_locales', JSON.stringify(updated));
 
       setMsg({ type: 'success', text: '¡Junta Vecinal registrada exitosamente!' });
-      setFormData({ nombre: '', territorio: '', encargado: '' });
+      setFormData({ nombre: '', territorio: '' });
 
     } catch (err) {
       console.error("Error al crear JJVV:", err);
@@ -107,19 +113,21 @@ export default function GestionJJVV() {
 
   return (
     <div className="card shadow-sm border-0 rounded-4 glass">
-      <div className="card-header bg-dark text-white p-3 rounded-top-4">
+      <div className="card-header bg-dark text-white p-3 rounded-top-4 d-flex justify-content-between align-items-center">
         <h5 className="fw-bold mb-0">Gestión de Juntas Vecinales</h5>
+        <span className="badge bg-secondary">Territorios y Sectores</span>
       </div>
 
       <div className="card-body p-4">
-        {msg.text && <div className={`alert alert-${msg.type} rounded-3`}>{msg.text}</div>}
+        {msg.text && <div className={`alert alert-${msg.type} rounded-3 py-2 small`}>{msg.text}</div>}
 
         <div className="row g-4">
+          {/* Formulario Crear JJVV */}
           <div className="col-lg-5 border-end pe-lg-4">
             <h6 className="fw-bold text-danger mb-3">Registrar Nueva Junta Vecinal</h6>
             <form onSubmit={handleSubmit}>
               <div className="mb-3">
-                <label className="form-label fw-bold small text-secondary">Nombre de la JJVV *</label>
+                <label className="form-label fw-bold small text-secondary">Nombre de la Junta Vecinal *</label>
                 <input
                   type="text"
                   className="form-control"
@@ -142,39 +150,35 @@ export default function GestionJJVV() {
                 />
               </div>
 
-              <div className="mb-3">
-                <label className="form-label fw-bold small text-secondary">Encargado / Presidente</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  placeholder="Ej. María Fernández"
-                  value={formData.encargado}
-                  onChange={e => setFormData({ ...formData, encargado: e.target.value })}
-                />
-              </div>
-
               <button type="submit" className="btn btn-danger-custom w-100 fw-bold py-2">
-                Agregar Junta Vecinal
+                Guardar Junta Vecinal
               </button>
             </form>
+
+            <div className="alert alert-light border rounded-3 mt-4 small text-muted">
+              ℹ️ Este apartado está destinado exclusivamente a la administración de juntas vecinales y sectores territoriales.
+            </div>
           </div>
 
+          {/* Listado de Juntas Vecinales */}
           <div className="col-lg-7 ps-lg-4">
-            <h6 className="fw-bold text-dark mb-3">Juntas Vecinales Vigentes</h6>
+            <div className="d-flex justify-content-between align-items-center mb-3">
+              <h6 className="fw-bold text-dark mb-0">Juntas Vecinales Registradas</h6>
+              <span className="small text-muted">{juntas.length} juntas activas</span>
+            </div>
 
             {loading ? (
               <div className="text-center py-4"><div className="spinner-border text-danger"></div></div>
             ) : (
               <div className="list-group">
                 {juntas.map(j => (
-                  <div key={j.id} className="list-group-item p-3 border-0 shadow-sm mb-2 rounded-3 bg-white">
+                  <div key={j.id} className="list-group-item p-3 border-0 shadow-sm mb-3 rounded-4 bg-white">
                     <div className="d-flex justify-content-between align-items-center">
                       <div>
                         <h6 className="fw-bold mb-1 text-danger">{j.nombre}</h6>
-                        <div className="small text-muted">Territorio: {j.territorio}</div>
-                        <div className="small text-secondary">Encargado: {j.encargado || 'Por asignar'}</div>
+                        <div className="small text-muted">📍 Territorio: {j.territorio}</div>
                       </div>
-                      <span className="badge bg-success">Activa</span>
+                      <span className="badge bg-success px-3 py-2">Activa</span>
                     </div>
                   </div>
                 ))}

@@ -1,9 +1,15 @@
 import React, { useState } from 'react';
 import FormularioNiño from '../components/FormularioNiño';
 import TablaBeneficiarios from '../components/TablaBeneficiarios';
+import ModalCambioPassword from '../components/ModalCambioPassword';
+import { useAuth } from '../context/AuthContext';
 
 export default function DashboardJJVV() {
   const [activeView, setActiveView] = useState('nuevo_nino');
+  const { profile } = useAuth();
+  const [passwordModalOpen, setPasswordModalOpen] = useState(
+    Boolean(profile?.primer_ingreso || profile?.debe_cambiar_password)
+  );
 
   return (
     <div className="container py-5">
@@ -73,6 +79,13 @@ export default function DashboardJJVV() {
           )}
         </div>
       </div>
+
+      {passwordModalOpen && (
+        <ModalCambioPassword
+          onPasswordChanged={() => setPasswordModalOpen(false)}
+          onClose={() => setPasswordModalOpen(false)}
+        />
+      )}
     </div>
   );
 }

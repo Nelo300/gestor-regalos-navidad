@@ -58,23 +58,59 @@ export function AuthProvider({ children }) {
       if (data) {
         setProfile(data);
       } else {
-        setProfile({ id: userId, user_id: userId, nombre: 'Usuario', rol: 'admin' });
+        // Buscar en usuarios locales si existe
+        const localUsers = JSON.parse(localStorage.getItem('usuarios_locales') || '[]');
+        const matched = localUsers.find(u => u.id === userId || u.user_id === userId);
+        if (matched) {
+          setProfile(matched);
+        } else {
+          setProfile({ id: userId, user_id: userId, nombre: 'Usuario', rol: 'admin', primer_ingreso: false });
+        }
       }
     } catch (error) {
       console.error('Error fetching profile:', error);
-      setProfile({ id: userId, user_id: userId, nombre: 'Usuario', rol: 'admin' });
+      const localUsers = JSON.parse(localStorage.getItem('usuarios_locales') || '[]');
+      const matched = localUsers.find(u => u.id === userId || u.user_id === userId);
+      setProfile(matched || { id: userId, user_id: userId, nombre: 'Usuario', rol: 'admin', primer_ingreso: false });
     } finally {
       setLoading(false);
     }
   };
 
-  const loginAsDemo = (rol = 'superadmin', nombre = 'Usuario Demo') => {
-    const fakeSession = { user: { id: `demo-${rol}`, email: `${rol}@sanjoaquin.cl` } };
-    const fakeProfile = { id: `demo-${rol}`, user_id: `demo-${rol}`, nombre, rol };
+  const loginAsDemo = (rol = 'superadmin', nombre = 'Usuario Demo', extra = {}) => {
+    const fakeSession = { user: { id: `demo-${rol}`, email: extra.email || `${rol}@sanjoaquin.cl` } };
+    const fakeProfile = {
+      id: `demo-${rol}`,
+      user_id: `demo-${rol}`,
+      nombre,
+      rol,
+      junta_vecinal: extra.junta_vecinal || (rol === 'jjvv' ? 'Junta Vecinal N°1 - San Joaquín Centro' : undefined),
+      primer_ingreso: extra.primer_ingreso ?? false,
+      debe_cambiar_password: extra.debe_cambiar_password ?? false,
+      ...extra
+    };
 
     localStorage.setItem('demo_session', JSON.stringify({ session: fakeSession, profile: fakeProfile }));
     setSession(fakeSession);
     setProfile(fakeProfile);
+  };
+
+  const completeFirstLoginPasswordChange = (_newPassword) => {
+    setProfile(prev => {
+      const updated = {
+        ...prev,
+        primer_ingreso: false,
+        debe_cambiar_password: false
+      };
+      const demoSession = JSON.parse(localStorage.getItem('demo_session') || 'null');
+      if (demoSession) {
+        localStorage.setItem('demo_session', JSON.stringify({
+          ...demoSession,
+          profile: updated
+        }));
+      }
+      return updated;
+    });
   };
 
   const logout = async () => {
@@ -94,6 +130,7 @@ export function AuthProvider({ children }) {
     profile,
     loading,
     loginAsDemo,
+    completeFirstLoginPasswordChange,
     logout
   };
 
