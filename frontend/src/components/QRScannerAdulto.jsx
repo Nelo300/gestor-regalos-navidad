@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import jsQR from 'jsqr';
 import { parseChileanCedulaQR } from '../utils/rutIpeUtils';
 
-export default function QRScannerAdulto({ onScanSuccess, onSwitchToManual }) {
+export default function QRScannerAdulto({ onScanSuccess }) {
   const [cameraActive, setCameraActive] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [scannedResult, setScannedResult] = useState(null);
@@ -172,10 +172,10 @@ export default function QRScannerAdulto({ onScanSuccess, onSwitchToManual }) {
       {/* Banner informativo */}
       <div className="p-3 bg-danger bg-gradient text-white d-flex justify-content-between align-items-center">
         <div>
-          <span className="fw-bold">Escaneo de Carnet (Adulto Responsable)</span>
+          <span className="fw-bold">📷 Escaneo Obligatorio de Carnet (Adulto Responsable)</span>
         </div>
-        <span className="badge bg-dark bg-opacity-25 text-white small">
-          Solo Adulto Responsable
+        <span className="badge bg-white text-danger fw-bold small">
+          QR Obligatorio
         </span>
       </div>
 
@@ -193,7 +193,7 @@ export default function QRScannerAdulto({ onScanSuccess, onSwitchToManual }) {
             </div>
             <h5 className="fw-bold text-success mb-1">¡Carnet Escaneado Correctamente!</h5>
             <p className="text-secondary small mb-3">
-              Datos obtenidos desde el código QR oficial del Registro Civil chileno.
+              Identidad del tutor validada desde el código QR oficial del Registro Civil.
             </p>
 
             <div className="p-3 bg-light rounded-3 text-start mb-4 border d-inline-block w-100" style={{ maxWidth: '420px' }}>
@@ -215,7 +215,7 @@ export default function QRScannerAdulto({ onScanSuccess, onSwitchToManual }) {
               )}
               <div className="d-flex justify-content-between py-1">
                 <span className="text-muted small">Tipo Documento:</span>
-                <span className="badge bg-success">Cédula de Identidad Vigente</span>
+                <span className="badge bg-success">Cédula de Identidad Verificada</span>
               </div>
             </div>
 
@@ -227,15 +227,6 @@ export default function QRScannerAdulto({ onScanSuccess, onSwitchToManual }) {
               >
                 Volver a Escanear
               </button>
-              {onSwitchToManual && (
-                <button
-                  type="button"
-                  className="btn btn-outline-dark rounded-pill btn-sm px-3"
-                  onClick={onSwitchToManual}
-                >
-                  Editar o Ingresar Manualmente
-                </button>
-              )}
             </div>
           </div>
         ) : (
@@ -248,20 +239,10 @@ export default function QRScannerAdulto({ onScanSuccess, onSwitchToManual }) {
                 <div>
                   <strong className="d-block text-dark small">Ubica el reverso de la cédula de identidad</strong>
                   <span className="text-muted small">
-                    Apunta la cámara al código QR cuadrado que se encuentra en la parte trasera del carnet del adulto.
+                    La inscripción del adulto responsable requiere obligatoriamente escanear el código QR cuadrado que se encuentra al reverso del carnet.
                   </span>
                 </div>
               </div>
-              {onSwitchToManual && (
-                <button
-                  type="button"
-                  className="btn btn-outline-danger btn-sm rounded-pill fw-bold ms-2 text-nowrap"
-                  onClick={onSwitchToManual}
-                  title="Ingresar manualmente los datos del adulto responsable"
-                >
-                  Ingresar datos manualmente
-                </button>
-              )}
             </div>
 
             {errorMsg && (

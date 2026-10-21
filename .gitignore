@@ -12,3 +12,5 @@ frontend/build/
 # Variables de entorno y configuraciones locales
 .env
 .DS_Store
+supabase/.temp/
+.temp/

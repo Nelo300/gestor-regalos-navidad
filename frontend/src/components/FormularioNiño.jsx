@@ -7,7 +7,6 @@ import { validateRut, formatRut, validateIpe, formatIpe, getExpectedDv } from '.
 export default function FormularioNiño({ onViewList }) {
   const [step, setStep] = useState(1);
   const [tipoIdentificacion, setTipoIdentificacion] = useState('RUT'); // 'RUT' | 'IPE'
-  const [modoAdulto, setModoAdulto] = useState('MANUAL'); // 'MANUAL' (principal) | 'SCANNER' (opcional)
   const [qrScannedData, setQrScannedData] = useState(null);
 
   const [formData, setFormData] = useState({
@@ -17,11 +16,11 @@ export default function FormularioNiño({ onViewList }) {
     nombre: '',
     edad: '',
     sexo: 'M',
-    // Datos Adulto Responsable (SOLO EL DEL ADULTO RESPONSABLE)
+    // Datos Adulto Responsable (SOLO VÍA QR OBLIGATORIO)
     adulto_rut: '',
     adulto_nombre: '',
     adulto_contacto: '',
-    adulto_origen: 'MANUAL', // 'MANUAL' (principal) | 'QR_CARNET' (opcional)
+    adulto_origen: '', // Solo se establece en 'QR_CARNET' tras escanear el carnet
     adulto_serial: ''
   });
 
@@ -61,14 +60,26 @@ export default function FormularioNiño({ onViewList }) {
       adulto_rut: '',
       adulto_nombre: '',
       adulto_contacto: '',
-      adulto_origen: 'MANUAL',
+      adulto_origen: '',
       adulto_serial: ''
     });
     setTipoIdentificacion('RUT');
-    setModoAdulto('MANUAL');
     setQrScannedData(null);
     setStatus({ loading: false, error: '', success: '', registeredName: '', registeredId: '', registeredTipo: 'RUT' });
     setStep(1);
+  };
+
+  const handleResetAdultoScan = () => {
+    setQrScannedData(null);
+    setFormData(prev => ({
+      ...prev,
+      adulto_rut: '',
+      adulto_serial: '',
+      adulto_nombre: '',
+      adulto_contacto: '',
+      adulto_origen: ''
+    }));
+    setStatus(prev => ({ ...prev, error: '' }));
   };
 
   // Validación y paso al paso 2
@@ -224,8 +235,18 @@ export default function FormularioNiño({ onViewList }) {
     const adultoNombre = formData.adulto_nombre.trim();
     const adultoContacto = formData.adulto_contacto.trim();
 
+    // Validar escaneo obligatorio de QR del adulto responsable
+    if (!adultoRut || formData.adulto_origen !== 'QR_CARNET') {
+      setStatus(prev => ({
+        ...prev,
+        loading: false,
+        error: 'Los datos ingresados no son válidos: La inscripción del adulto responsable requiere obligatoriamente escanear el código QR de su cédula de identidad.'
+      }));
+      return;
+    }
+
     // Validar datos ingresados (RUT y edad)
-    if (!adultoRut || !validateRut(adultoRut)) {
+    if (!validateRut(adultoRut)) {
       setStatus(prev => ({
         ...prev,
         loading: false,
@@ -543,17 +564,17 @@ export default function FormularioNiño({ onViewList }) {
               </div>
             )}
 
-            {/* PASO 2: DATOS DEL ADULTO RESPONSABLE (SOLO EL DEL ADULTO RESPONSABLE) */}
+            {/* PASO 2: DATOS DEL ADULTO RESPONSABLE (OBLIGATORIO MEDIANTE QR) */}
             {step === 2 && (
               <form onSubmit={handleSubmit}>
                 <div className="border-start border-4 border-danger ps-3 mb-4 d-flex justify-content-between align-items-center">
                   <div>
-                    <h5 className="fw-bold text-danger mb-0">Paso 2: Datos del Adulto Responsable</h5>
+                    <h5 className="fw-bold text-danger mb-0">Paso 2: Datos del Adulto Responsable (Obligatorio con QR)</h5>
                     <small className="text-muted">
-                      Ingreso de datos del tutor (opción manual principal o escaneo opcional de carnet con QR)
+                      Escaneo obligatorio del código QR al reverso de la cédula de identidad del adulto tutor
                     </small>
                   </div>
-                  <span className="badge bg-danger">Solo Adulto</span>
+                  <span className="badge bg-danger">QR Obligatorio</span>
                 </div>
 
                 {/* Resumen del niño/a ingresado en Paso 1 */}
@@ -573,188 +594,80 @@ export default function FormularioNiño({ onViewList }) {
                   </button>
                 </div>
 
-                {/* Selector de Modalidad: Manual (Principal) vs Escáner QR (Opcional) */}
-                <div className="card border-0 bg-light rounded-4 p-3 mb-4 shadow-sm">
-                  <div className="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-3">
-                    <div>
-                      <span className="fw-bold text-dark d-block">Modalidad de registro del tutor:</span>
-                      <small className="text-muted">
-                        {modoAdulto === 'MANUAL'
-                          ? 'Ingreso manual habitual de los datos (opción principal).'
-                          : 'Escaneo opcional del código QR del carnet de identidad.'}
-                      </small>
-                    </div>
-                    <div className="btn-group rounded-pill p-1 bg-white border shadow-sm" role="group">
-                      <button
-                        type="button"
-                        className={`btn btn-sm rounded-pill px-3 fw-bold ${modoAdulto === 'MANUAL' ? 'btn-danger text-white' : 'btn-light text-secondary'}`}
-                        onClick={() => {
-                          setModoAdulto('MANUAL');
-                          setFormData(prev => ({ ...prev, adulto_origen: 'MANUAL' }));
-                        }}
-                      >
-                        ✍️ Ingreso Manual (Principal)
-                      </button>
-                      <button
-                        type="button"
-                        className={`btn btn-sm rounded-pill px-3 fw-bold ${modoAdulto === 'SCANNER' ? 'btn-danger text-white' : 'btn-light text-secondary'}`}
-                        onClick={() => setModoAdulto('SCANNER')}
-                      >
-                        📷 Escanear con QR (Opcional)
-                      </button>
-                    </div>
+                {/* Banner de requisito de QR */}
+                <div className="alert alert-danger bg-danger bg-opacity-10 border-danger border-opacity-25 rounded-4 p-3 mb-4 d-flex align-items-center">
+                  <div className="fs-2 me-3 text-danger">🪪</div>
+                  <div className="small">
+                    <strong className="text-danger d-block">Escaneo QR Requerido para el Adulto Responsable</strong>
+                    Para validar fehacientemente la identidad del tutor y evitar duplicidades o inscripciones no autorizadas, la inscripción del adulto responsable debe realizarse <strong>exclusivamente escaneando el código QR</strong> de su cédula de identidad.
                   </div>
                 </div>
 
-                {/* OPCIÓN 1: INGRESO MANUAL DE DATOS (OPCIÓN PRINCIPAL) */}
-                {modoAdulto === 'MANUAL' && (
-                  <div className="p-4 bg-light rounded-4 border mb-4 shadow-sm">
-                    <div className="d-flex justify-content-between align-items-center mb-3">
-                      <div>
-                        <h6 className="fw-bold text-danger d-inline mb-0">✍️ Ingreso Manual de Datos del Tutor</h6>
-                      </div>
-                      <span className="badge bg-secondary">Opción Principal</span>
-                    </div>
+                {/* Componente de Escáner QR */}
+                <div className="mb-4">
+                  <QRScannerAdulto
+                    onScanSuccess={handleQRScanSuccess}
+                  />
 
-                    <div className="alert alert-light border small text-muted py-2 px-3 mb-4">
-                      ℹ️ Anota los datos del adulto responsable de manera manual. Si prefieres autocompletar el RUT escaneando el carnet, puedes cambiar a la opción <strong>📷 Escanear con QR</strong> arriba.
-                    </div>
-
-                    <div className="row g-3 mb-3">
-                      <div className="col-md-4">
-                        <label className="form-label fw-bold text-dark small">RUT Adulto Responsable *</label>
-                        <input
-                          type="text"
-                          className="form-control bg-white"
-                          name="adulto_rut"
-                          placeholder="Ej. 15.678.901-2"
-                          value={formData.adulto_rut}
-                          onChange={(e) => {
-                            const formatted = formatRut(e.target.value);
-                            setFormData(prev => ({ ...prev, adulto_rut: formatted }));
-                          }}
-                          required
-                        />
-                        <div className="form-text small">Con puntos y guión (ej: 15.678.901-2)</div>
-                      </div>
-
-                      <div className="col-md-4">
-                        <label className="form-label fw-bold text-dark small">Nombre Completo Adulto *</label>
-                        <input
-                          type="text"
-                          className="form-control bg-white"
-                          name="adulto_nombre"
-                          placeholder="Ej. María Josefa Pérez"
-                          value={formData.adulto_nombre}
-                          onChange={handleChange}
-                          required
-                        />
-                        <div className="form-text small">Nombre y apellidos del tutor</div>
-                      </div>
-
-                      <div className="col-md-4">
-                        <label className="form-label fw-bold text-dark small">Teléfono de Contacto *</label>
-                        <input
-                          type="text"
-                          className="form-control bg-white"
-                          name="adulto_contacto"
-                          placeholder="Ej. +56912345678"
-                          value={formData.adulto_contacto}
-                          onChange={handleChange}
-                          required
-                        />
-                        <div className="form-text small">Para notificaciones de entrega</div>
-                      </div>
-                    </div>
-
-                    {/* Acceso rápido para cambiar a QR si lo desea */}
-                    <div className="pt-2 text-end">
-                      <button
-                        type="button"
-                        className="btn btn-link btn-sm text-decoration-none text-muted"
-                        onClick={() => setModoAdulto('SCANNER')}
-                      >
-                        📷 ¿Prefieres escanear el carnet de identidad con la cámara? Pulsa aquí
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* OPCIÓN 2: ESCANEO DE CÓDIGO QR (OPCIONAL) */}
-                {modoAdulto === 'SCANNER' && (
-                  <div className="mb-4">
-                    <div className="d-flex justify-content-between align-items-center mb-3">
-                      <div>
-                        <h6 className="fw-bold text-danger d-inline mb-0">📷 Escaneo de Carnet de Identidad</h6>
-                        <small className="text-muted ms-2">(Opción Alternativa Opcional)</small>
-                      </div>
-                      <button
-                        type="button"
-                        className="btn btn-outline-secondary btn-sm rounded-pill fw-bold"
-                        onClick={() => {
-                          setModoAdulto('MANUAL');
-                          setFormData(prev => ({ ...prev, adulto_origen: 'MANUAL' }));
-                        }}
-                      >
-                        ✍️ Volver al Ingreso Manual
-                      </button>
-                    </div>
-
-                    <QRScannerAdulto
-                      onScanSuccess={handleQRScanSuccess}
-                      onSwitchToManual={() => {
-                        setModoAdulto('MANUAL');
-                        setFormData(prev => ({ ...prev, adulto_origen: 'MANUAL' }));
-                      }}
-                    />
-
-                    {/* Si ya fue escaneado, solicitar o confirmar nombre y teléfono del adulto */}
-                    {formData.adulto_rut && (
-                      <div className="mt-4 p-3 bg-light rounded-4 border border-success">
-                        <div className="d-flex align-items-center mb-3 text-success">
-                          <span className="fs-4 me-2">✓</span>
-                          <strong>Cédula escaneada: RUT {formData.adulto_rut}</strong>
-                          {formData.adulto_nombre && (
-                            <span className="badge bg-success ms-2">Nombre autocompletado</span>
-                          )}
-                        </div>
-
-                        <div className="row g-3">
-                          <div className="col-md-6">
-                            <label className="form-label fw-bold text-dark small">Nombre Completo Adulto *</label>
-                            <input
-                              type="text"
-                              className="form-control bg-white"
-                              name="adulto_nombre"
-                              placeholder="Ej. María Josefa Pérez"
-                              value={formData.adulto_nombre}
-                              onChange={handleChange}
-                              required
-                            />
-                            <div className="form-text small text-muted">
-                              Rellenado automáticamente desde el carnet / registro. Puedes editarlo si lo deseas.
-                            </div>
+                  {/* Si ya fue escaneado, mostrar confirmación y campos de contacto */}
+                  {formData.adulto_rut && (
+                    <div className="mt-4 p-4 bg-light rounded-4 border border-success shadow-sm">
+                      <div className="d-flex align-items-center justify-content-between mb-3 text-success">
+                        <div className="d-flex align-items-center">
+                          <span className="fs-3 me-2">✓</span>
+                          <div>
+                            <strong className="fs-6 d-block">Cédula del Adulto Verificada vía QR</strong>
+                            <span className="badge bg-success">RUT: {formData.adulto_rut}</span>
+                            {formData.adulto_serial && (
+                              <span className="badge bg-secondary ms-2">Serie: {formData.adulto_serial}</span>
+                            )}
                           </div>
-                          <div className="col-md-6">
-                            <label className="form-label fw-bold text-dark small">Teléfono de Contacto *</label>
-                            <input
-                              type="text"
-                              className="form-control bg-white"
-                              name="adulto_contacto"
-                              placeholder="Ej. +56912345678"
-                              value={formData.adulto_contacto}
-                              onChange={handleChange}
-                              required
-                            />
-                            <div className="form-text small text-muted">
-                              Para avisos y citaciones de entrega de juguetes.
-                            </div>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-outline-secondary btn-sm rounded-pill"
+                          onClick={handleResetAdultoScan}
+                          title="Escanear otra cédula de identidad"
+                        >
+                          🔄 Escanear otro carnet
+                        </button>
+                      </div>
+
+                      <div className="row g-3">
+                        <div className="col-md-6">
+                          <label className="form-label fw-bold text-dark small">Nombre Completo Adulto *</label>
+                          <input
+                            type="text"
+                            className="form-control bg-white"
+                            name="adulto_nombre"
+                            placeholder="Ej. María Josefa Pérez"
+                            value={formData.adulto_nombre}
+                            onChange={handleChange}
+                            required
+                          />
+                          <div className="form-text small text-muted">
+                            {formData.adulto_nombre ? 'Autocompletado desde los registros oficiales. Puedes ajustar si es necesario.' : 'Ingresa el nombre y apellidos del adulto tutor.'}
+                          </div>
+                        </div>
+                        <div className="col-md-6">
+                          <label className="form-label fw-bold text-dark small">Teléfono de Contacto *</label>
+                          <input
+                            type="text"
+                            className="form-control bg-white"
+                            name="adulto_contacto"
+                            placeholder="Ej. +56912345678"
+                            value={formData.adulto_contacto}
+                            onChange={handleChange}
+                            required
+                          />
+                          <div className="form-text small text-muted">
+                            Para avisos y citaciones de entrega de juguetes.
                           </div>
                         </div>
                       </div>
-                    )}
-                  </div>
-                )}
+                    </div>
+                  )}
+                </div>
 
                 <div className="d-flex justify-content-between align-items-center border-top pt-3">
                   <button
@@ -768,7 +681,7 @@ export default function FormularioNiño({ onViewList }) {
                   <button
                     type="submit"
                     className="btn btn-danger rounded-pill px-5 fw-bold shadow-sm"
-                    disabled={status.loading || (modoAdulto === 'SCANNER' && !formData.adulto_rut)}
+                    disabled={status.loading || !formData.adulto_rut}
                   >
                     {status.loading ? (
                       <><span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span> Guardando...</>
@@ -777,6 +690,13 @@ export default function FormularioNiño({ onViewList }) {
                     )}
                   </button>
                 </div>
+                {!formData.adulto_rut && (
+                  <div className="text-end mt-2">
+                    <small className="text-danger fw-semibold">
+                      * Debes escanear el código QR del carnet del adulto responsable para habilitar la inscripción.
+                    </small>
+                  </div>
+                )}
               </form>
             )}
           </>
