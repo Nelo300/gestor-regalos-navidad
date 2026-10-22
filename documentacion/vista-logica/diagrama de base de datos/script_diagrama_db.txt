@@ -1,64 +1,73 @@
-@startuml DiagramaCampania
-
+@startuml
 entity campania {
-  * id : INT8 <<PK>>
+  id : INT8 <<PK>>
   --
   nombre : TEXT
-  * anio : INT2 <<unique>>
+  anio : INT2 <<unique>>
   observaciones : TEXT
-  activa : BOOLEAN
+  estado: estado_campania
+}
+
+note right of campania {
+estado_campania:
+ INSCRIPCIONES
+ ENTREGAS
+ COMPLETADA
 }
 
 entity lugar_inscripcion {
-  * id : INT8 <<PK>>
+  id : INT8 <<PK>>
   --
   nombre : TEXT
   territorio : TEXT
 }
 
+entity persona {
+  id : INT8 <<PK>>
+  --
+  identificacion : TEXT
+  nombre : TEXT
+}
+
 entity perfil_usuario {
-  * id : INT8 <<PK>>
+  id : INT8 <<PK>>
   --
   usuario_id : <<FK, unique>>
-  nombre: TEXT
+  persona_id : <<FK, unique>>
   rol: TEXT
-  lugar_id: INT8 <<FK>>
+  lugar_inscripcion: INT8 <<FK>>
 }
 
 entity auth.users {
-  * id: INT8 <<PK>>
+  id: INT8 <<PK>>
   --
   email: VARCHAR
   encrypted_password: VARCHAR
 }
 
-entity adulto_responsable {
-  * id : INT8 <<PK>>
+entity beneficiario {
+  id : INT8 <<PK>>
   --
-  * rut : VARCHAR(12) <<unique>>
-  nombre : TEXT
+  persona_id : INT8 <<FK, unique>>
+  edad : INT2
+  sexo : sexo_enum
+}
+
+entity adulto_responsable {
+  id : INT8 <<PK>>
+  --
+  persona_id : INT8 <<FK, unique>>
   contacto : TEXT
 }
 
-entity beneficiario {
-  * id : INT8 <<PK>>
-  --
-  * rut : VARCHAR(12) <<unique>>
-  nombre : TEXT
-  edad : INT2
-  sexo : sexo_enum
-  adulto_responsable_id : INT8 <<FK>>
-}
-
-note left of beneficiario
-enum sexo_enum {
+note right of beneficiario
+enum sexo:
   M
   F
-}
 end note
 
 entity tipo_regalo {
-  * id : IN8 <<PK>>
+  * id : INT8 <<PK>>
   --
   campania_id : INT8 <<FK>>
   nombre : TEXT
@@ -68,32 +77,91 @@ entity tipo_regalo {
 }
 
 note right of tipo_regalo
-rango_edad_enum
-0-3
-4-7
-8-10
+rango_edad:
+  0-3
+  4-7
+  8-10
 end note
 
 entity inscripcion {
-  * id : INT8 <<PK>>
+  id : INT8 <<PK>>
   --
   campania_id : INT8 <<FK>>
   beneficiario_id : INT8 <<FK>>
+  adulto_responsable_id : INT8 <<FK>>
   encargado_id : INT8 <<FK>>
-  regalo_asignado_id : INT8 <<FK>>
-  fecha_inscripcion : TIMESTAMP
-  entregado : BOOLEAN
-  fecha_hora_entrega : TIMESTAMP
+  lugar_inscripcion : INT 8 <<FK>>
+  fecha : TIMESTAMP
+  asume_encargado : BOOLEAN
+  estado : inscripcion_estado
+}
+
+note right of inscripcion
+inscripcion_estado:
+  CONFIRMADA
+  POR_CONFIRMAR
+  ENTREGADA
+  CANCELADA
+end note
+
+entity entrega {
+  id : INT8 <<PK>>
+  --
+  inscripcion_id : INT8 <<FK, unique>>
+  entregado_por : INT8 <<FK>>
+  lugar_entrega_id : INT8 <<FK>>
+  fecha : TIMESTAMP
+  recibio_encargado : BOOL
+  observaciones : TEXT
+}
+
+entity inscripcion_revision {
+  id : INT8 <<PK>>
+  --
+  inscripcion_id : INT8 <<FK>>
+  admin_id : INT8 <<FK>>
+  resultado : inscripcion_estado
+  fecha : TIMESTAMP
+  motivo : TEXT
+}
+
+note right of inscripcion_revision
+  check resultado =
+  CONFIRMADA/CANCELADA
+end note
+
+entity audit.log {
+  id : INT8 <<PK>>
+  --
+  fecha : TIMESTAMP
+  nombre_tabla : TEXT
+  registro_id : INT8
+  accion : TEXT
+  datos_antes : JSONB
+  datos_despues : JSONB
+  user_id : INT8
+  user_role: TEXT
 }
 
 ' Relaciones
-lugar_inscripcion ||--o{ perfil_usuario : encargado
-perfil_usuario ||--|| auth.users : usuario
-beneficiario }o--|| adulto_responsable : adulto_responsable
-tipo_regalo }o--|| campania : campania
-inscripcion }o--|| campania : campania
-inscripcion }o--|| beneficiario : beneficiario
-inscripcion }o--|| perfil_usuario : beneficiario
-inscripcion }o--o| tipo_regalo : regalo_asignado
+persona ||--|| perfil_usuario
+persona ||-up-|| beneficiario
+persona ||--|| adulto_responsable
 
+lugar_inscripcion ||--o{ perfil_usuario
+perfil_usuario ||--|| auth.users
+tipo_regalo }o--|| campania
+
+inscripcion }o--|| campania
+inscripcion }o--|| beneficiario
+inscripcion }o--|| perfil_usuario
+inscripcion }o--|| persona : adulto_responsable
+inscripcion }o--o| lugar_inscripcion
+
+inscripcion_revision |o--|| inscripcion
+inscripcion_revision }o--|| perfil_usuario
+
+entrega ||--|| inscripcion
+entrega }o-right-|| perfil_usuario
+entrega }o--|| lugar_inscripcion
 @enduml
