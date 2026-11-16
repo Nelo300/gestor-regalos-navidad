@@ -34,8 +34,8 @@ export default function ModalCambioPassword({ onPasswordChanged, onClose }) {
     setErrorMsg('');
     setSuccessMsg('');
 
-    if (newPassword.length < 6) {
-      setErrorMsg('La contraseña debe tener al menos 6 caracteres.');
+    if (newPassword.length < 8) {
+      setErrorMsg('La contraseña debe tener al menos 8 caracteres.');
       return;
     }
 
@@ -47,49 +47,39 @@ export default function ModalCambioPassword({ onPasswordChanged, onClose }) {
     setLoading(true);
 
     try {
-      // 1. Si es sesión Supabase activa, actualizar contraseña en Supabase Auth
-      if (session && !session.user?.id?.startsWith('demo-')) {
+      const { data: fnData, error: fnError } = await supabase.functions.invoke('gestionar-usuarios', {
+        body: {
+          action: 'cambiar_clave_inicial',
+          clave_nueva: newPassword
+        }
+      });
+
+      if (fnError) {
         const { error: authError } = await supabase.auth.updateUser({
           password: newPassword
         });
         if (authError) throw authError;
-
-        // Actualizar en perfil_usuario
-        await supabase
-          .from('perfil_usuario')
-          .update({
-            primer_ingreso: false,
-            debe_cambiar_password: false
-          })
-          .eq('user_id', session.user.id);
+      } else if (fnData && fnData.ok === false) {
+        throw new Error(fnData.mensaje || 'No se pudo actualizar la contraseña.');
+      } else if (fnData?.refresh_session) {
+        await supabase.auth.refreshSession();
       }
 
-      // 2. Invocar callback de AuthContext para actualizar estado local y storage
       if (completeFirstLoginPasswordChange) {
         completeFirstLoginPasswordChange(newPassword);
       }
 
-      // Actualizar también en usuarios_locales si existe
-      const localUsers = JSON.parse(localStorage.getItem('usuarios_locales') || '[]');
-      const updatedUsers = localUsers.map(u => {
-        if (u.email === profile?.email || u.id === profile?.id) {
-          return { ...u, primer_ingreso: false, debe_cambiar_password: false };
-        }
-        return u;
-      });
-      localStorage.setItem('usuarios_locales', JSON.stringify(updatedUsers));
-
-      setSuccessMsg('¡Contraseña actualizada con éxito! Tu cuenta ha sido activada de forma definitiva.');
+      setSuccessMsg('Contraseña actualizada correctamente.');
 
       setTimeout(() => {
         if (onPasswordChanged) {
           onPasswordChanged();
         }
-      }, 1200);
+      }, 1000);
 
     } catch (err) {
       console.error('Error al cambiar contraseña de primer ingreso:', err);
-      setErrorMsg('Error al actualizar contraseña: ' + (err.message || 'Inténtalo de nuevo.'));
+      setErrorMsg('No se pudo actualizar la contraseña: ' + (err.message || 'Inténtalo de nuevo.'));
     } finally {
       setLoading(false);
     }
@@ -99,103 +89,111 @@ export default function ModalCambioPassword({ onPasswordChanged, onClose }) {
     <div
       className="modal fade show d-block"
       tabIndex="-1"
-      style={{ backgroundColor: 'rgba(15, 23, 42, 0.85)', backdropFilter: 'blur(6px)', zIndex: 1055 }}
+      style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)', zIndex: 1055 }}
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           handleClose();
         }
       }}
     >
-      <div className="modal-dialog modal-dialog-centered" style={{ maxWidth: '480px' }}>
-        <div className="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
-          {/* Header estilizado con botón cerrar */}
-          <div className="bg-danger bg-gradient text-white p-4 text-center position-relative">
+      <div className="modal-dialog modal-dialog-centered" style={{ maxWidth: '720px', width: '95%' }}>
+        <div className="modal-content border-0 shadow rounded-3 overflow-hidden">
+          <div className="modal-header bg-white border-bottom px-4 py-3">
+            <h5 className="modal-title fw-bold text-dark mb-0">Cambio de contraseña</h5>
             <button
               type="button"
-              className="btn-close btn-close-white position-absolute top-0 end-0 m-3"
-              aria-label="Cerrar modal"
-              title="Cerrar y volver"
+              className="btn-close"
+              aria-label="Cerrar"
               onClick={handleClose}
             />
-            <div className="badge bg-white text-danger fw-bold mb-2">Seguridad de la Cuenta</div>
-            <h4 className="fw-bold mb-1">Primer Acceso al Sistema</h4>
-            <p className="mb-0 text-white-50 small">
-              Establece tu contraseña personal para completar la activación de tu cuenta.
-            </p>
           </div>
 
-          <div className="modal-body p-4">
-            {errorMsg && (
-              <div className="alert alert-danger py-2 small mb-3">
-                {errorMsg}
-              </div>
-            )}
-
-            {successMsg ? (
-              <div className="alert alert-success py-3 text-center rounded-3">
-                <div className="fs-1 mb-2">🎉</div>
-                <h6 className="fw-bold text-success mb-1">{successMsg}</h6>
-                <small className="text-secondary">Ingresando a tu panel de Junta Vecinal...</small>
-              </div>
-            ) : (
-              <form onSubmit={handleSubmit}>
-                <div className="p-3 bg-light rounded-3 mb-4 border">
-                  <div className="small text-muted mb-1">Encargado/a:</div>
-                  <strong className="text-dark d-block">{profile?.nombre || 'Encargado JJVV'}</strong>
-                  <div className="small text-muted mt-2 mb-1">Junta Vecinal Asignada:</div>
-                  <span className="badge bg-secondary">{profile?.junta_vecinal || 'Sector Municipal'}</span>
-                </div>
-
+          <div className="modal-body p-0">
+            <div className="row g-0">
+              {/* Columna izquierda: información de la cuenta */}
+              <div className="col-md-5 bg-light p-4 border-end d-flex flex-column justify-content-center">
                 <div className="mb-3">
-                  <label className="form-label fw-bold small text-secondary">Nueva Contraseña Definitiva *</label>
-                  <div className="input-group">
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      className="form-control"
-                      placeholder="Mínimo 6 caracteres"
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      required
-                      minLength={6}
-                    />
-                    <button
-                      type="button"
-                      className="btn btn-outline-secondary"
-                      onClick={() => setShowPassword(!showPassword)}
-                    >
-                      {showPassword ? 'Ocultar' : 'Ver'}
-                    </button>
-                  </div>
-                  <div className="form-text small text-muted">
-                    Crea una contraseña segura que recuerdes con facilidad.
-                  </div>
+                  <span className="text-muted small d-block">Usuario</span>
+                  <span className="fw-semibold text-dark">{profile?.nombre || 'Usuario'}</span>
                 </div>
 
-                <div className="mb-4">
-                  <label className="form-label fw-bold small text-secondary">Confirmar Nueva Contraseña *</label>
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    className="form-control"
-                    placeholder="Repite tu nueva contraseña"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    required
-                  />
+                <div>
+                  <span className="text-muted small d-block">Lugar asignado</span>
+                  <span className="fw-semibold text-dark">{profile?.junta_vecinal || 'Municipalidad Central'}</span>
                 </div>
+              </div>
 
-                <button
-                  type="submit"
-                  className="btn btn-danger-custom w-100 py-2 fw-bold fs-6 shadow-sm mt-3"
-                  disabled={loading}
-                >
-                  {loading ? (
-                    <><span className="spinner-border spinner-border-sm me-2"></span> Activando Cuenta...</>
-                  ) : (
-                    'Cambiar Contraseña y Activar Cuenta'
-                  )}
-                </button>
-              </form>
-            )}
+              {/* Columna derecha: formulario */}
+              <div className="col-md-7 p-4 bg-white d-flex flex-column justify-content-center">
+                {errorMsg && (
+                  <div className="alert alert-danger py-2 small mb-3">
+                    {errorMsg}
+                  </div>
+                )}
+
+                {successMsg ? (
+                  <div className="alert alert-success py-3 mb-0">
+                    <div className="fw-semibold mb-1">{successMsg}</div>
+                    <small>Redirigiendo al panel...</small>
+                  </div>
+                ) : (
+                  <form onSubmit={handleSubmit}>
+                    <div className="mb-3">
+                      <label className="form-label fw-semibold small text-dark">Nueva contraseña</label>
+                      <div className="input-group">
+                        <input
+                          type={showPassword ? 'text' : 'password'}
+                          className="form-control"
+                          placeholder="Mínimo 8 caracteres"
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          required
+                          minLength={8}
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-outline-secondary"
+                          onClick={() => setShowPassword(!showPassword)}
+                        >
+                          {showPassword ? 'Ocultar' : 'Mostrar'}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="mb-4">
+                      <label className="form-label fw-semibold small text-dark">Confirmar contraseña</label>
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        className="form-control"
+                        placeholder="Repite la contraseña"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        required
+                        minLength={8}
+                      />
+                    </div>
+
+                    <div className="d-flex justify-content-end gap-2 pt-2">
+                      <button
+                        type="button"
+                        className="btn btn-outline-secondary px-3"
+                        onClick={handleClose}
+                        disabled={loading}
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="submit"
+                        className="btn btn-danger px-4 fw-semibold"
+                        disabled={loading}
+                      >
+                        {loading ? 'Guardando...' : 'Guardar contraseña'}
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       </div>

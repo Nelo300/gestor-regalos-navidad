@@ -20,82 +20,37 @@ export default function SearchBox() {
     setSearchState({ loading: true, checked: false, isRegistered: false, error: '' });
 
     try {
-      let query = supabase.from('beneficiario').select('id');
+      let query = supabase
+        .from('beneficiario')
+        .select('id, persona!inner(identificacion, nombre)');
 
       if (cleanRut && cleanNombre) {
-        query = query.and(`rut.ilike.%${cleanRut}%,nombre.ilike.%${cleanNombre}%`);
+        query = query
+          .ilike('persona.identificacion', `%${cleanRut}%`)
+          .ilike('persona.nombre', `%${cleanNombre}%`);
       } else if (cleanRut) {
-        query = query.ilike('rut', `%${cleanRut}%`);
+        query = query.ilike('persona.identificacion', `%${cleanRut}%`);
       } else {
-        query = query.ilike('nombre', `%${cleanNombre}%`);
+        query = query.ilike('persona.nombre', `%${cleanNombre}%`);
       }
 
       const { data, error } = await query;
 
-      let isRegistered = Boolean(!error && data && data.length > 0);
-
-      // Si no se encuentra en Supabase directo, verificar registros del sistema
-      if (!isRegistered) {
-        const localBeneficiarios = JSON.parse(localStorage.getItem('beneficiarios_locales') || '[]');
-        const supabaseBeneficiarios = [
-          { id: 6, rut: '26421038-0', nombre: 'Romer' },
-          { id: 8, rut: '11111111-1', nombre: 'chris' },
-          { id: 11, rut: '88.888.888-8', nombre: 'Niño Prueba OK' },
-          { id: 12, rut: '25.999.888-7', nombre: 'Niño Test Flow' },
-          { id: 13, rut: '25.777.888-9', nombre: 'Constanza Andrea González' },
-          { id: 16, rut: '13131515-8', nombre: 'Antonia Gonzales' },
-          { id: 17, rut: '14565454-5', nombre: 'camila andrea' },
-          { id: 18, rut: '50502991-1', nombre: 'Luis Alberto' },
-          { id: 19, rut: '12365987-4', nombre: 'Vicente' },
-          { id: 20, rut: '22292723-4', nombre: 'Ignacio Javier Muñoz' },
-          { id: 21, rut: '23.495.234-8', nombre: 'Fernando Egbert' },
-          { id: 23, rut: '26500198-3', nombre: 'Josefa Morales' },
-          { id: 30, rut: '76', nombre: 'dsadas' },
-          { id: 35, rut: '25456789-7', nombre: 'Martin Gutulerres' },
-          { id: 36, rut: '35456458-9', nombre: 'Estefania Gonzales' },
-          { id: 37, rut: '12345612-4', nombre: 'Pedro Javier' },
-          { id: 39, rut: '11.111.111-1', nombre: 'Nino Prueba' },
-          { id: 40, rut: '25.123.456-7', nombre: 'Juanito Perez' },
-          { id: 41, rut: '20.123.456-7', nombre: 'Pedrito Prueba' },
-          { id: 42, rut: '114281747-K', nombre: 'Niño Test Supabase' }
-        ];
-
-        const allToSearch = [...supabaseBeneficiarios, ...localBeneficiarios];
-
-        isRegistered = allToSearch.some(b => {
-          const matchRut = cleanRut && (
-            (b.rut && b.rut.toLowerCase().includes(cleanRut.toLowerCase())) ||
-            (b.identificador && b.identificador.toLowerCase().includes(cleanRut.toLowerCase()))
-          );
-          const matchNombre = cleanNombre && (
-            b.nombre && b.nombre.toLowerCase().includes(cleanNombre.toLowerCase())
-          );
-
-          if (cleanRut && cleanNombre) return matchRut && matchNombre;
-          if (cleanRut) return matchRut;
-          return matchNombre;
-        });
+      if (error) {
+        throw error;
       }
 
+      const isRegistered = Boolean(data && data.length > 0);
       setSearchState({ loading: false, checked: true, isRegistered, error: '' });
 
     } catch (err) {
-      console.error(err);
-      const localBeneficiarios = JSON.parse(localStorage.getItem('beneficiarios_locales') || '[]');
-      const foundInLocal = localBeneficiarios.some(b => {
-        const matchRut = cleanRut && (
-          (b.rut && b.rut.toLowerCase().includes(cleanRut.toLowerCase())) ||
-          (b.identificador && b.identificador.toLowerCase().includes(cleanRut.toLowerCase()))
-        );
-        const matchNombre = cleanNombre && (
-          b.nombre && b.nombre.toLowerCase().includes(cleanNombre.toLowerCase())
-        );
-
-        if (cleanRut && cleanNombre) return matchRut && matchNombre;
-        if (cleanRut) return matchRut;
-        return matchNombre;
+      console.error('Error al consultar beneficiario en Supabase:', err);
+      setSearchState({
+        loading: false,
+        checked: false,
+        isRegistered: false,
+        error: 'No se pudo realizar la consulta en la base de datos. Intenta nuevamente.'
       });
-      setSearchState({ loading: false, checked: true, isRegistered: foundInLocal, error: '' });
     }
   };
 

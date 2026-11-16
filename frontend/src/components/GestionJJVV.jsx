@@ -14,44 +14,20 @@ export default function GestionJJVV() {
   const fetchJJVV = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.from('junta_vecinal').select('*');
+      const { data, error } = await supabase
+        .from('lugar_inscripcion')
+        .select('*')
+        .order('id', { ascending: true });
 
-      if (!error && data && data.length > 0) {
-        setJuntas(data);
-        localStorage.setItem('jjvv_locales', JSON.stringify(data));
+      if (error) {
+        console.error("Error al cargar lugares de inscripción:", error);
+        setJuntas([]);
       } else {
-        const local = JSON.parse(localStorage.getItem('jjvv_locales') || '[]');
-        if (local.length === 0) {
-          const defaultJJVV = [
-            {
-              id: 1,
-              nombre: 'Junta Vecinal N°1 - San Joaquín Centro',
-              territorio: 'Unidad Vecinal 1'
-            },
-            {
-              id: 2,
-              nombre: 'Junta Vecinal N°5 - La Legua',
-              territorio: 'Unidad Vecinal 5'
-            },
-            {
-              id: 3,
-              nombre: 'Junta Vecinal N°12 - Germán Riesco',
-              territorio: 'Unidad Vecinal 12'
-            },
-            {
-              id: 4,
-              nombre: 'Junta Vecinal N°18 - La Castrina',
-              territorio: 'Unidad Vecinal 18'
-            }
-          ];
-          setJuntas(defaultJJVV);
-          localStorage.setItem('jjvv_locales', JSON.stringify(defaultJJVV));
-        } else {
-          setJuntas(local);
-        }
+        setJuntas(data || []);
       }
     } catch (err) {
       console.error("Error al cargar JJVV:", err);
+      setJuntas([]);
     } finally {
       setLoading(false);
     }
@@ -72,42 +48,40 @@ export default function GestionJJVV() {
     try {
       // 1. Comprobar duplicados en Supabase por Nombre
       const { data: existingJJVV, error: errCheck } = await supabase
-        .from('junta_vecinal')
+        .from('lugar_inscripcion')
         .select('id, nombre')
         .ilike('nombre', nombreTrim);
 
       if (!errCheck && existingJJVV && existingJJVV.length > 0) {
-        setMsg({ type: 'warning', text: `Ya existe una Junta Vecinal con el nombre "${nombreTrim}".` });
+        setMsg({ type: 'warning', text: `Ya existe una Junta Vecinal / Lugar con el nombre "${nombreTrim}".` });
         return;
       }
 
       // 2. Guardar en Supabase
       const { data: newJJVV, error: errInsert } = await supabase
-        .from('junta_vecinal')
+        .from('lugar_inscripcion')
         .insert([{
           nombre: nombreTrim,
           territorio: territorioTrim
         }])
         .select();
 
-      const recordToSave = newJJVV && newJJVV.length > 0
-        ? newJJVV[0]
-        : {
-            id: Date.now(),
-            nombre: nombreTrim,
-            territorio: territorioTrim
-          };
+      if (errInsert) {
+        throw errInsert;
+      }
 
-      const updated = [recordToSave, ...juntas];
-      setJuntas(updated);
-      localStorage.setItem('jjvv_locales', JSON.stringify(updated));
+      if (newJJVV && newJJVV.length > 0) {
+        setJuntas(prev => [...prev, newJJVV[0]]);
+      } else {
+        await fetchJJVV();
+      }
 
       setMsg({ type: 'success', text: '¡Junta Vecinal registrada exitosamente!' });
       setFormData({ nombre: '', territorio: '' });
 
     } catch (err) {
       console.error("Error al crear JJVV:", err);
-      setMsg({ type: 'danger', text: `Error al guardar: ${err.message || 'Verifica la conexión.'}` });
+      setMsg({ type: 'danger', text: `Error al guardar: ${err.message || 'Verifica los permisos o la conexión.'}` });
     }
   };
 
@@ -169,6 +143,10 @@ export default function GestionJJVV() {
 
             {loading ? (
               <div className="text-center py-4"><div className="spinner-border text-danger"></div></div>
+            ) : juntas.length === 0 ? (
+              <div className="alert alert-light text-center py-4 border rounded-3 text-muted">
+                No hay juntas vecinales ni lugares de inscripción registrados.
+              </div>
             ) : (
               <div className="list-group">
                 {juntas.map(j => (
@@ -176,7 +154,7 @@ export default function GestionJJVV() {
                     <div className="d-flex justify-content-between align-items-center">
                       <div>
                         <h6 className="fw-bold mb-1 text-danger">{j.nombre}</h6>
-                        <div className="small text-muted">📍 Territorio: {j.territorio}</div>
+                        <div className="small text-muted">📍 Territorio: {j.territorio || 'Sin especificar'}</div>
                       </div>
                       <span className="badge bg-success px-3 py-2">Activa</span>
                     </div>

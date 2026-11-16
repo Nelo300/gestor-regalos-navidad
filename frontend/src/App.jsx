@@ -17,9 +17,12 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
   if (loading) return <div className="text-center py-5"><div className="spinner-border text-danger"></div></div>;
   if (!session) return <Navigate to="/login" replace />;
   if (allowedRoles && !allowedRoles.includes(profile?.rol)) {
+    if (profile?.rol === 'superadmin') return <Navigate to="/dashboard-superadmin" replace />;
+    if (profile?.rol === 'admin') return <Navigate to="/dashboard-admin" replace />;
+    if (profile?.rol === 'jjvv') return <Navigate to="/dashboard-jjvv" replace />;
     return <Navigate to="/" replace />;
   }
-  
+
   return children;
 };
 
@@ -33,29 +36,29 @@ function App() {
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/login" element={<Login />} />
-              <Route 
-                path="/dashboard-superadmin" 
+              <Route
+                path="/dashboard-superadmin"
                 element={
                   <ProtectedRoute allowedRoles={['superadmin']}>
                     <DashboardSuperAdmin />
                   </ProtectedRoute>
-                } 
+                }
               />
-              <Route 
-                path="/dashboard-admin" 
+              <Route
+                path="/dashboard-admin"
                 element={
-                  <ProtectedRoute allowedRoles={['superadmin', 'admin']}>
+                  <ProtectedRoute allowedRoles={['admin']}>
                     <DashboardAdmin />
                   </ProtectedRoute>
-                } 
+                }
               />
-              <Route 
-                path="/dashboard-jjvv" 
+              <Route
+                path="/dashboard-jjvv"
                 element={
-                  <ProtectedRoute allowedRoles={['superadmin', 'admin', 'jjvv']}>
+                  <ProtectedRoute allowedRoles={['jjvv']}>
                     <DashboardJJVV />
                   </ProtectedRoute>
-                } 
+                }
               />
             </Routes>
           </main>

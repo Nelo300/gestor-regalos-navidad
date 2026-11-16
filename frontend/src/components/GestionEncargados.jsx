@@ -23,100 +23,47 @@ export default function GestionEncargados() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      // 1. Cargar Juntas Vecinales
-      const { data: dataJuntas } = await supabase.from('junta_vecinal').select('*');
-      let loadedJuntas = [];
-      if (dataJuntas && dataJuntas.length > 0) {
-        loadedJuntas = dataJuntas;
-      } else {
-        const localJJVV = JSON.parse(localStorage.getItem('jjvv_locales') || '[]');
-        if (localJJVV.length > 0) {
-          loadedJuntas = localJJVV;
-        } else {
-          loadedJuntas = [
-            { id: 1, nombre: 'Junta Vecinal N°1 - San Joaquín Centro', territorio: 'Unidad Vecinal 1' },
-            { id: 2, nombre: 'Junta Vecinal N°5 - La Legua', territorio: 'Unidad Vecinal 5' },
-            { id: 3, nombre: 'Junta Vecinal N°12 - Germán Riesco', territorio: 'Unidad Vecinal 12' },
-            { id: 4, nombre: 'Junta Vecinal N°18 - La Castrina', territorio: 'Unidad Vecinal 18' }
-          ];
-        }
-      }
+      // 1. Cargar Lugares de Inscripción / Juntas Vecinales desde Supabase
+      const { data: dataJuntas, error: errJuntas } = await supabase
+        .from('lugar_inscripcion')
+        .select('*')
+        .order('id', { ascending: true });
+
+      const loadedJuntas = !errJuntas && dataJuntas ? dataJuntas : [];
       setJuntas(loadedJuntas);
       if (loadedJuntas.length > 0) {
         setFormData(prev => ({ ...prev, junta_vecinal_id: String(loadedJuntas[0].id) }));
       }
 
-      // 2. Cargar Encargados (usuarios con rol 'jjvv')
-      const localUsers = JSON.parse(localStorage.getItem('usuarios_locales') || '[]');
-      let encargadosList = localUsers.filter(u => u.rol === 'jjvv');
+      // 2. Cargar Encargados desde perfil_usuario en Supabase
+      const { data: dataEncargados, error: errEnc } = await supabase
+        .from('perfil_usuario')
+        .select('*, persona(*), lugar_inscripcion(*)')
+        .in('rol', ['encargado', 'jjvv'])
+        .order('id', { ascending: false });
 
-      if (encargadosList.length === 0) {
-        // Encargados de prueba por defecto (mostrando varios por junta vecinal)
-        const initialEncargados = [
-          {
-            id: 101,
-            nombre: 'Carlos Silva Valenzuela',
-            email: 'carlos.silva@sanjoaquin.cl',
-            rut: '12.345.678-9',
-            telefono: '+56987654321',
-            rol: 'jjvv',
-            junta_vecinal_id: '1',
-            junta_vecinal: 'Junta Vecinal N°1 - San Joaquín Centro',
-            primer_ingreso: false,
-            debe_cambiar_password: false,
-            estado: 'Activo'
-          },
-          {
-            id: 102,
-            nombre: 'Marta Rojas González',
-            email: 'marta.rojas@sanjoaquin.cl',
-            rut: '14.890.123-4',
-            telefono: '+56912348765',
-            rol: 'jjvv',
-            junta_vecinal_id: '1',
-            junta_vecinal: 'Junta Vecinal N°1 - San Joaquín Centro',
-            primer_ingreso: true,
-            debe_cambiar_password: true,
-            estado: 'Pendiente Primer Ingreso'
-          },
-          {
-            id: 103,
-            nombre: 'Ana Morales Henríquez',
-            email: 'ana.morales@sanjoaquin.cl',
-            rut: '16.789.012-4',
-            telefono: '+56999887766',
-            rol: 'jjvv',
-            junta_vecinal_id: '2',
-            junta_vecinal: 'Junta Vecinal N°5 - La Legua',
-            primer_ingreso: false,
-            debe_cambiar_password: false,
-            estado: 'Activo'
-          },
-          {
-            id: 104,
-            nombre: 'Juan Pablo Méndez',
-            email: 'juan.mendez@sanjoaquin.cl',
-            rut: '15.432.198-7',
-            telefono: '+56944556677',
-            rol: 'jjvv',
-            junta_vecinal_id: '2',
-            junta_vecinal: 'Junta Vecinal N°5 - La Legua',
-            primer_ingreso: true,
-            debe_cambiar_password: true,
-            estado: 'Pendiente Primer Ingreso'
-          }
-        ];
-        encargadosList = initialEncargados;
-
-        // Sincronizar en local
-        const merged = [...localUsers.filter(u => u.rol !== 'jjvv'), ...initialEncargados];
-        localStorage.setItem('usuarios_locales', JSON.stringify(merged));
+      if (!errEnc && dataEncargados) {
+        const mapped = dataEncargados.map(u => ({
+          id: u.id,
+          user_id: u.user_id,
+          nombre: u.persona?.nombre || 'Sin Nombre',
+          rut: u.persona?.identificacion || 'Sin RUT',
+          email: u.email || '',
+          rol: 'jjvv',
+          junta_vecinal_id: String(u.lugar_inscripcion?.id || u.lugar_inscripcion || ''),
+          junta_vecinal: u.lugar_inscripcion?.nombre || 'Sin Sector',
+          primer_ingreso: false,
+          debe_cambiar_password: false,
+          estado: 'Activo'
+        }));
+        setEncargados(mapped);
+      } else {
+        setEncargados([]);
       }
 
-      setEncargados(encargadosList);
-
     } catch (err) {
-      console.error("Error al cargar datos de encargados:", err);
+      console.error("Error al cargar datos de encargados desde Supabase:", err);
+      setEncargados([]);
     } finally {
       setLoading(false);
     }
@@ -130,10 +77,14 @@ export default function GestionEncargados() {
     const emailTrim = formData.email.trim();
     const passwordTrim = formData.passwordProvisoria.trim();
     const rutTrim = formData.rut.trim();
-    const telefonoTrim = formData.telefono.trim();
 
-    if (!nombreTrim || !emailTrim || !passwordTrim) {
-      setStatus({ type: 'danger', text: 'Nombre, Email y Contraseña Provisoria son obligatorios.' });
+    if (!nombreTrim || !emailTrim || !passwordTrim || !rutTrim) {
+      setStatus({ type: 'danger', text: 'Nombre, RUT, Email y Contraseña Provisoria son obligatorios.' });
+      return;
+    }
+
+    if (passwordTrim.length < 8) {
+      setStatus({ type: 'danger', text: 'La contraseña provisoria debe tener al menos 8 caracteres.' });
       return;
     }
 
@@ -141,82 +92,40 @@ export default function GestionEncargados() {
     const juntaNombre = selectedJunta ? selectedJunta.nombre : 'Junta Vecinal';
 
     try {
-      // 1. Intentar registrar en Supabase Auth
-      let authUserId = null;
-      try {
-        const { data: authData, error: authError } = await supabase.auth.signUp({
+      const { data: fnData, error: fnError } = await supabase.functions.invoke('gestionar-usuarios', {
+        body: {
+          action: 'crear_usuario',
+          rut: rutTrim,
           email: emailTrim,
-          password: passwordTrim,
-          options: {
-            data: {
-              nombre: nombreTrim,
-              rol: 'jjvv',
-              junta_vecinal: juntaNombre,
-              primer_ingreso: true
-            }
-          }
-        });
-        if (!authError && authData?.user) {
-          authUserId = authData.user.id;
-          // Guardar perfil en tabla perfil_usuario
-          await supabase.from('perfil_usuario').insert([{
-            user_id: authUserId,
-            nombre: nombreTrim,
-            rol: 'jjvv',
-            primer_ingreso: true,
-            debe_cambiar_password: true
-          }]);
+          clave: passwordTrim,
+          nombre: nombreTrim,
+          rol: 'encargado',
+          lugar_inscripcion_id: Number(formData.junta_vecinal_id)
         }
-      } catch (authErr) {
-        console.warn("Supabase Auth no disponible o simulado local:", authErr);
+      });
+
+      if (fnError) {
+        let errorMsg = fnError.message || 'No se pudo registrar el encargado.';
+        if (fnError.context && typeof fnError.context.json === 'function') {
+          const errBody = await fnError.context.json().catch(() => null);
+          if (errBody?.mensaje) errorMsg = errBody.mensaje;
+        }
+        setStatus({ type: 'danger', text: errorMsg });
+        return;
       }
 
-      // 2. Crear objeto del nuevo encargado con estado de primer ingreso pendiente
-      const nuevoEncargado = {
-        id: authUserId || Date.now(),
-        user_id: authUserId || `local-${Date.now()}`,
-        nombre: nombreTrim,
-        email: emailTrim,
-        rut: rutTrim || 'Sin RUT',
-        telefono: telefonoTrim || 'Sin Teléfono',
-        rol: 'jjvv',
-        junta_vecinal_id: String(formData.junta_vecinal_id),
-        junta_vecinal: juntaNombre,
-        primer_ingreso: true,
-        debe_cambiar_password: true,
-        passwordProvisoria: passwordTrim,
-        fecha_creacion: new Date().toLocaleDateString('es-CL')
-      };
+      if (fnData && fnData.ok === false) {
+        setStatus({ type: 'danger', text: fnData.mensaje || 'No se pudo crear el encargado.' });
+        return;
+      }
 
-      // 3. Sincronizar en localStorage
-      const allLocalUsers = JSON.parse(localStorage.getItem('usuarios_locales') || '[]');
-      const updatedAll = [nuevoEncargado, ...allLocalUsers.filter(u => u.email !== emailTrim)];
-      localStorage.setItem('usuarios_locales', JSON.stringify(updatedAll));
-
-      // 4. Actualizar estado local
-      const updatedEncargados = [nuevoEncargado, ...encargados.filter(u => u.email !== emailTrim)];
-      setEncargados(updatedEncargados);
-
-      // Sincronizar lista de encargados en jjvv_locales
-      const currentJJVV = JSON.parse(localStorage.getItem('jjvv_locales') || '[]');
-      const updatedJJVV = currentJJVV.map(j => {
-        if (String(j.id) === String(formData.junta_vecinal_id)) {
-          const prevEnc = Array.isArray(j.encargados) ? j.encargados : (j.encargado ? [j.encargado] : []);
-          return {
-            ...j,
-            encargados: Array.from(new Set([...prevEnc, nombreTrim]))
-          };
-        }
-        return j;
-      });
-      localStorage.setItem('jjvv_locales', JSON.stringify(updatedJJVV));
+      await fetchData();
 
       setStatus({
         type: 'success',
-        text: `¡Encargado/a registrado exitosamente! Se le asignó a "${juntaNombre}". Al acceder por primera vez se le solicitará definir su contraseña personal.`
+        text: fnData?.mensaje || `¡Encargado/a registrado exitosamente! Se le asignó a "${juntaNombre}".`
       });
 
-      // Resetear campos formulario
       setFormData({
         nombre: '',
         email: '',
@@ -228,12 +137,12 @@ export default function GestionEncargados() {
 
     } catch (err) {
       console.error("Error al registrar encargado:", err);
-      setStatus({ type: 'danger', text: 'Error al registrar: ' + err.message });
+      setStatus({ type: 'danger', text: 'Error al registrar: ' + (err.message || 'Verifica la conexión.') });
     }
   };
 
   const handleTogglePrimerIngreso = (id) => {
-    const updated = encargados.map(enc => {
+    setEncargados(prev => prev.map(enc => {
       if (enc.id === id) {
         const nextState = !enc.primer_ingreso;
         return {
@@ -243,21 +152,7 @@ export default function GestionEncargados() {
         };
       }
       return enc;
-    });
-    setEncargados(updated);
-
-    const allLocalUsers = JSON.parse(localStorage.getItem('usuarios_locales') || '[]');
-    const updatedAll = allLocalUsers.map(u => {
-      if (u.id === id) {
-        return {
-          ...u,
-          primer_ingreso: !u.primer_ingreso,
-          debe_cambiar_password: !u.debe_cambiar_password
-        };
-      }
-      return u;
-    });
-    localStorage.setItem('usuarios_locales', JSON.stringify(updatedAll));
+    }));
   };
 
   const filteredEncargados = filterJunta === 'ALL'

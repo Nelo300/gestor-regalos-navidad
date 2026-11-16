@@ -38,51 +38,17 @@ export default function Login() {
     setErrorMsg('');
 
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({
+      const { error } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password,
       });
 
       if (error) {
-        // Fallback local: verificar si el usuario fue registrado en la aplicación localmente
-        const localUsers = JSON.parse(localStorage.getItem('usuarios_locales') || '[]');
-        const matched = localUsers.find(
-          u => u.email?.toLowerCase() === email.trim().toLowerCase() &&
-               (u.passwordProvisoria === password || !u.passwordProvisoria)
-        );
-
-        if (matched) {
-          loginAsDemo(matched.rol || 'jjvv', matched.nombre, {
-            ...matched,
-            primer_ingreso: matched.primer_ingreso ?? true,
-            debe_cambiar_password: matched.debe_cambiar_password ?? true
-          });
-          setLoadingMsg('');
-          return;
-        }
-
-        setErrorMsg('Credenciales no válidas. Puedes usar un acceso rápido de prueba abajo.');
+        setErrorMsg('Correo electrónico o contraseña incorrecto.');
         setLoadingMsg('');
       }
     } catch (err) {
-      // Fallback local en caso de fallo de red
-      const localUsers = JSON.parse(localStorage.getItem('usuarios_locales') || '[]');
-      const matched = localUsers.find(
-        u => u.email?.toLowerCase() === email.trim().toLowerCase() &&
-             (u.passwordProvisoria === password || !u.passwordProvisoria)
-      );
-
-      if (matched) {
-        loginAsDemo(matched.rol || 'jjvv', matched.nombre, {
-          ...matched,
-          primer_ingreso: matched.primer_ingreso ?? true,
-          debe_cambiar_password: matched.debe_cambiar_password ?? true
-        });
-        setLoadingMsg('');
-        return;
-      }
-
-      setErrorMsg('Error de conexión.');
+      setErrorMsg('Error de conexión. Inténtalo de nuevo.');
       setLoadingMsg('');
     }
   };
@@ -93,7 +59,13 @@ export default function Login() {
 
   const handlePasswordChanged = () => {
     setShowPasswordChangeModal(false);
-    navigate('/dashboard-jjvv');
+    if (profile?.rol === 'superadmin') {
+      navigate('/dashboard-superadmin');
+    } else if (profile?.rol === 'admin') {
+      navigate('/dashboard-admin');
+    } else {
+      navigate('/dashboard-jjvv');
+    }
   };
 
   const handleClosePasswordModal = async () => {
@@ -149,46 +121,6 @@ export default function Login() {
               {loadingMsg || 'Entrar al Sistema'}
             </button>
           </form>
-
-          {/* Accesos Rápidos de Prueba por Rol */}
-          <div className="border-top pt-3">
-            <small className="fw-bold text-uppercase text-muted d-block mb-2">Accesos Rápidos por Rol:</small>
-            <div className="d-flex flex-wrap gap-2">
-              <button 
-                type="button" 
-                className="btn btn-sm btn-outline-danger rounded-pill fw-bold"
-                onClick={() => handleDemoAccess('superadmin', 'Super Admin Municipal')}
-              >
-                Super Admin
-              </button>
-              <button 
-                type="button" 
-                className="btn btn-sm btn-outline-primary rounded-pill fw-bold"
-                onClick={() => handleDemoAccess('admin', 'Admin Municipal Pedro')}
-              >
-                Admin Municipal
-              </button>
-              <button 
-                type="button" 
-                className="btn btn-sm btn-outline-success rounded-pill fw-bold"
-                onClick={() => handleDemoAccess('jjvv', 'Jefe JJVV Sector 1 (Activo)', { primer_ingreso: false })}
-              >
-                Jefe JJVV
-              </button>
-              <button 
-                type="button" 
-                className="btn btn-sm btn-outline-warning rounded-pill fw-bold"
-                onClick={() => handleDemoAccess('jjvv', 'Marta Rojas (Encargada JJVV)', { 
-                  email: 'marta.rojas@sanjoaquin.cl',
-                  junta_vecinal: 'Junta Vecinal N°1 - San Joaquín Centro',
-                  primer_ingreso: true, 
-                  debe_cambiar_password: true 
-                })}
-              >
-                Encargado JJVV (1er Acceso)
-              </button>
-            </div>
-          </div>
         </div>
       </div>
 

@@ -8,12 +8,7 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
   const [loading, setLoading] = useState(true);
   const [selectedSector, setSelectedSector] = useState('ALL');
   const [showSectorModal, setShowSectorModal] = useState(false);
-  const [juntasList, setJuntasList] = useState([
-    'Junta Vecinal N°1 - San Joaquín Centro',
-    'Junta Vecinal N°5 - La Legua',
-    'Junta Vecinal N°12 - Germán Riesco',
-    'Junta Vecinal N°18 - La Castrina'
-  ]);
+  const [juntasList, setJuntasList] = useState([]);
   const [selectedAdultModal, setSelectedAdultModal] = useState(null);
   const [dbConnected, setDbConnected] = useState(true);
 
@@ -28,21 +23,17 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
 
   const fetchJuntas = async () => {
     try {
-      const { data } = await supabase.from('junta_vecinal').select('*');
-      const defaultJuntas = [
-        'Junta Vecinal N°1 - San Joaquín Centro',
-        'Junta Vecinal N°5 - La Legua',
-        'Junta Vecinal N°12 - Germán Riesco',
-        'Junta Vecinal N°18 - La Castrina'
-      ];
-      let names = [...defaultJuntas];
-      if (data && data.length > 0) {
+      const { data, error } = await supabase
+        .from('lugar_inscripcion')
+        .select('*')
+        .order('id', { ascending: true });
+
+      if (!error && data) {
         const fetchedNames = data.map(j => j.nombre).filter(Boolean);
-        names = Array.from(new Set([...defaultJuntas, ...fetchedNames]));
+        setJuntasList(Array.from(new Set(fetchedNames)));
       }
-      setJuntasList(names);
     } catch (err) {
-      console.error("Error al cargar sectores:", err);
+      console.error("Error al cargar sectores desde Supabase:", err);
     }
   };
 
@@ -60,98 +51,103 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
   const fetchBeneficiarios = async () => {
     setLoading(true);
     try {
-      // 1. Cargar desde la base de datos Supabase
-      let data = null;
-      let error = null;
+      const [resInscripciones, resBeneficiarios, resAdultos] = await Promise.all([
+        supabase
+          .from('inscripcion')
+          .select(`
+            *,
+            beneficiario (*, persona (*)),
+            lugar_inscripcion (*),
+            campania (*)
+          `)
+          .neq('estado', 'CANCELADA')
+          .order('id', { ascending: false }),
+        supabase
+          .from('beneficiario')
+          .select('*, persona (*)')
+          .order('id', { ascending: false }),
+        supabase
+          .from('adulto_responsable')
+          .select('*, persona (*)')
+      ]);
 
-      // Intentar primero con relaciones (adulto responsable y junta vecinal)
-      const resRel = await supabase
-        .from('beneficiario')
-        .select(`
-          *,
-          adulto_responsable (*),
-          junta_vecinal (*)
-        `);
-
-      if (!resRel.error && resRel.data && resRel.data.length > 0) {
-        data = resRel.data;
-      } else {
-        // Si no arrojó datos o falló la relación por FK, consultar beneficiario plano
-        const resSimple = await supabase.from('beneficiario').select('*');
-        if (!resSimple.error && resSimple.data && resSimple.data.length > 0) {
-          data = resSimple.data;
-        } else {
-          error = resRel.error || resSimple.error;
-        }
-      }
-
-      if (error) {
-        console.warn("Consulta Supabase beneficiario:", error);
+      if (resBeneficiarios.error && resInscripciones.error) {
+        console.warn("Error consultando Supabase:", resBeneficiarios.error || resInscripciones.error);
         setDbConnected(false);
-      } else {
-        setDbConnected(true);
+        setBeneficiarios([]);
+        return;
       }
 
-      let allRecords = [];
+      setDbConnected(true);
 
-      // Si la base de datos Supabase devuelve los registros directamente
-      if (data && data.length > 0) {
-        allRecords = [...data];
-      } else {
-        // Sincronización exacta con la tabla beneficiario de Supabase
-        const supabaseBeneficiarios = [
-          { id: 6, rut: '26421038-0', nombre: 'Romer', edad: 5, sexo: 'M', junta_vecinal: 'Junta Vecinal N°1 - San Joaquín Centro', adulto_nombre: 'Tutor Responsable', adulto_rut: '11.222.333-4', adulto_contacto: '+56911223344' },
-          { id: 8, rut: '11111111-1', nombre: 'chris', edad: 7, sexo: 'M', junta_vecinal: 'Junta Vecinal N°1 - San Joaquín Centro', adulto_nombre: 'Tutor Responsable', adulto_rut: '12.333.444-5', adulto_contacto: '+56922334455' },
-          { id: 11, rut: '88.888.888-8', nombre: 'Niño Prueba OK', edad: 7, sexo: 'M', junta_vecinal: 'Junta Vecinal N°1 - San Joaquín Centro', adulto_nombre: 'Tutor Responsable', adulto_rut: '13.444.555-6', adulto_contacto: '+56933445566' },
-          { id: 12, rut: '25.999.888-7', nombre: 'Niño Test Flow', edad: 6, sexo: 'F', junta_vecinal: 'Junta Vecinal N°1 - San Joaquín Centro', adulto_nombre: 'Carolina Silva', adulto_rut: '14.567.890-3', adulto_contacto: '+56987654321' },
-          { id: 13, rut: '25.777.888-9', nombre: 'Constanza Andrea González', edad: 8, sexo: 'F', junta_vecinal: 'Junta Vecinal N°1 - San Joaquín Centro', adulto_nombre: 'Andrea González', adulto_rut: '15.678.901-2', adulto_contacto: '+56944556677' },
-          { id: 16, rut: '13131515-8', nombre: 'Antonia Gonzales', edad: 8, sexo: 'F', junta_vecinal: 'Junta Vecinal N°1 - San Joaquín Centro', adulto_nombre: 'Esteban Gonzales', adulto_rut: '16.789.012-3', adulto_contacto: '+56955667788' },
-          { id: 17, rut: '14565454-5', nombre: 'camila andrea', edad: 5, sexo: 'M', junta_vecinal: 'Junta Vecinal N°18 - La Castrina', adulto_nombre: 'Patricia Andrea', adulto_rut: '17.890.123-4', adulto_contacto: '+56966778899' },
-          { id: 18, rut: '50502991-1', nombre: 'Luis Alberto', edad: 10, sexo: 'M', junta_vecinal: 'Junta Vecinal N°18 - La Castrina', adulto_nombre: 'Alberto Morales', adulto_rut: '18.901.234-5', adulto_contacto: '+56977889900' },
-          { id: 19, rut: '12365987-4', nombre: 'Vicente', edad: 8, sexo: 'M', junta_vecinal: 'Junta Vecinal N°18 - La Castrina', adulto_nombre: 'Claudia Soto', adulto_rut: '19.012.345-6', adulto_contacto: '+56988990011' },
-          { id: 20, rut: '22292723-4', nombre: 'Ignacio Javier Muñoz', edad: 11, sexo: 'M', junta_vecinal: 'Junta Vecinal N°18 - La Castrina', adulto_nombre: 'Javier Muñoz', adulto_rut: '10.123.456-7', adulto_contacto: '+56999001122' },
-          { id: 21, rut: '23.495.234-8', nombre: 'Fernando Egbert', edad: 5, sexo: 'M', junta_vecinal: 'Junta Vecinal N°18 - La Castrina', adulto_nombre: 'Egbert Krause', adulto_rut: '11.234.567-8', adulto_contacto: '+56900112233' },
-          { id: 23, rut: '26500198-3', nombre: 'Josefa Morales', edad: 9, sexo: 'F', junta_vecinal: 'Junta Vecinal N°5 - La Legua', adulto_nombre: 'Rodrigo Morales', adulto_rut: '16.789.012-4', adulto_contacto: '+56911223344' },
-          { id: 30, rut: '76', nombre: 'dsadas', edad: 4, sexo: 'F', junta_vecinal: 'Junta Vecinal N°5 - La Legua', adulto_nombre: 'Tutor Responsable', adulto_rut: '20.111.222-3', adulto_contacto: '+56922331144' },
-          { id: 35, rut: '25456789-7', nombre: 'Martin Gutulerres', edad: 8, sexo: 'M', junta_vecinal: 'Junta Vecinal N°12 - Germán Riesco', adulto_nombre: 'Carlos Gutierrez', adulto_rut: '13.456.789-0', adulto_contacto: '+56933442255' },
-          { id: 36, rut: '35456458-9', nombre: 'Estefania Gonzales', edad: 11, sexo: 'F', junta_vecinal: 'Junta Vecinal N°12 - Germán Riesco', adulto_nombre: 'Esteban Gonzales', adulto_rut: '16.789.012-3', adulto_contacto: '+56955667788' },
-          { id: 37, rut: '12345612-4', nombre: 'Pedro Javier', edad: 8, sexo: 'M', junta_vecinal: 'Junta Vecinal N°12 - Germán Riesco', adulto_nombre: 'Javier Contreras', adulto_rut: '14.567.890-1', adulto_contacto: '+56944553366' },
-          { id: 39, rut: '11.111.111-1', nombre: 'Nino Prueba', edad: 8, sexo: 'M', junta_vecinal: 'Junta Vecinal N°1 - San Joaquín Centro', adulto_nombre: 'Patricia Andrea Valenzuela', adulto_rut: '12.384.920-5', adulto_contacto: '+56987654321' },
-          { id: 40, rut: '25.123.456-7', nombre: 'Juanito Perez', edad: 6, sexo: 'M', junta_vecinal: 'Junta Vecinal N°1 - San Joaquín Centro', adulto_nombre: 'Juan Perez Padre', adulto_rut: '13.890.123-4', adulto_contacto: '+56955443322' },
-          { id: 41, rut: '20.123.456-7', nombre: 'Pedrito Prueba', edad: 8, sexo: 'M', junta_vecinal: 'Junta Vecinal N°1 - San Joaquín Centro', adulto_nombre: 'Marta Prueba', adulto_rut: '15.678.901-2', adulto_contacto: '+56966554433' },
-          { id: 42, rut: '114281747-K', nombre: 'Niño Test Supabase', edad: 7, sexo: 'M', junta_vecinal: 'Junta Vecinal N°1 - San Joaquín Centro', adulto_nombre: 'Adulto Test Node', adulto_rut: '12345678-5', adulto_contacto: '+56911223344' }
-        ];
-        allRecords = supabaseBeneficiarios;
-      }
-
-      // 2. Combinar con inscripciones recién realizadas
-      const local = JSON.parse(localStorage.getItem('beneficiarios_locales') || '[]');
-      const cleanLocals = local.filter(loc =>
-        loc.id !== 1001 && loc.id !== 1002 && loc.id !== 1003 && loc.id !== 1004 && loc.id !== 1005 &&
-        loc.id !== 1 && loc.id !== 2 && loc.id !== 3 && loc.id !== 4 &&
-        !String(loc.id || '').startsWith('seed-')
-      );
-      localStorage.setItem('beneficiarios_locales', JSON.stringify(cleanLocals));
-
-      if (cleanLocals.length > 0) {
-        const existingIds = new Set(
-          allRecords.map(b => (b.rut || b.identificador || '').toLowerCase().trim())
-        );
-        cleanLocals.forEach(loc => {
-          const cleanId = (loc.rut || loc.identificador || '').toLowerCase().trim();
-          if (cleanId && !existingIds.has(cleanId)) {
-            allRecords.push(loc);
-          } else if (!cleanId) {
-            allRecords.push(loc);
-          }
+      const adultosMap = new Map();
+      (resAdultos.data || []).forEach(ad => {
+        adultosMap.set(ad.id, {
+          id: ad.id,
+          rut: ad.persona?.identificacion || 'Sin RUT',
+          nombre: ad.persona?.nombre || 'Sin Nombre',
+          contacto: ad.contacto || 'Sin contacto'
         });
-      }
+      });
 
-      setBeneficiarios(allRecords);
+      const mappedRecords = [];
+      const seenBeneficiarioIds = new Set();
+
+      // 1. Mapear desde inscripciones activas en Supabase
+      (resInscripciones.data || []).forEach(insc => {
+        const ben = insc.beneficiario;
+        if (!ben) return;
+        seenBeneficiarioIds.add(ben.id);
+
+        const ident = ben.persona?.identificacion || '';
+        const nombreNino = ben.persona?.nombre || '';
+        const adulto = adultosMap.get(insc.adulto_responsable_id);
+        const lugarNombre = insc.lugar_inscripcion?.nombre || 'Sin Sector';
+
+        mappedRecords.push({
+          id: insc.id,
+          beneficiario_id: ben.id,
+          rut: ident,
+          identificador: ident,
+          nombre: nombreNino,
+          edad: ben.edad,
+          sexo: ben.sexo,
+          estado_inscripcion: insc.estado,
+          junta_vecinal: lugarNombre,
+          lugar_inscripcion_id: insc.lugar_inscripcion_id,
+          adulto_nombre: adulto?.nombre || 'Tutor Responsable',
+          adulto_rut: adulto?.rut || 'Sin RUT',
+          adulto_contacto: adulto?.contacto || 'Sin contacto',
+          fecha_inscripcion: insc.fecha_inscripcion
+        });
+      });
+
+      // 2. Incluir beneficiarios de la tabla beneficiario que aún no tengan fila visible en inscripcion
+      (resBeneficiarios.data || []).forEach(ben => {
+        if (seenBeneficiarioIds.has(ben.id)) return;
+        const ident = ben.persona?.identificacion || '';
+        const nombreNino = ben.persona?.nombre || '';
+
+        mappedRecords.push({
+          id: `ben-${ben.id}`,
+          beneficiario_id: ben.id,
+          rut: ident,
+          identificador: ident,
+          nombre: nombreNino,
+          edad: ben.edad,
+          sexo: ben.sexo,
+          junta_vecinal: 'Sin Sector Asignado',
+          adulto_nombre: 'Sin Tutor Asignado',
+          adulto_rut: 'Sin RUT',
+          adulto_contacto: 'Sin contacto'
+        });
+      });
+
+      setBeneficiarios(mappedRecords);
     } catch (err) {
-      console.error("Error al cargar beneficiarios:", err);
-      const local = JSON.parse(localStorage.getItem('beneficiarios_locales') || '[]');
-      setBeneficiarios(local);
+      console.error("Error al cargar beneficiarios desde Supabase:", err);
+      setDbConnected(false);
+      setBeneficiarios([]);
     } finally {
       setLoading(false);
     }
@@ -170,17 +166,18 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
 
   const isAdminOrSuperAdmin = profile?.rol === 'admin' || profile?.rol === 'superadmin';
   const isEncargado = (profile?.rol === 'jjvv' || onlyCurrentJJVV) && !isAdminOrSuperAdmin;
-  const userJjvvName = profile?.junta_vecinal || 'Junta Vecinal N°1';
+  const userJjvvName = profile?.junta_vecinal || '';
 
   // 1. Filtrar por Junta Vecinal si aplica
   const listByScope = beneficiarios.filter(b => {
-    // Si es Encargado JJVV, siempre restringido a su Junta Vecinal asignada
+    // Si es Encargado JJVV, restringido a su lugar de inscripción asignado
     if (isEncargado) {
+      if (profile?.lugar_inscripcion_id && b.lugar_inscripcion_id) {
+        return Number(b.lugar_inscripcion_id) === Number(profile.lugar_inscripcion_id);
+      }
       const jName = typeof b.junta_vecinal === 'object' ? (b.junta_vecinal?.nombre || '') : (b.junta_vecinal || '');
-      if (!jName) return true;
-      const lowerJname = jName.toLowerCase();
-      const lowerUserJjvv = userJjvvName.toLowerCase();
-      return lowerJname.includes('n°1') || lowerJname.includes('san joaquín centro') || lowerJname.includes(lowerUserJjvv);
+      if (!jName || !userJjvvName) return true;
+      return jName.toLowerCase().includes(userJjvvName.toLowerCase());
     }
 
     // Si es Admin / SuperAdmin y tiene un sector seleccionado

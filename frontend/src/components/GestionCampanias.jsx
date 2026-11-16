@@ -24,23 +24,18 @@ export default function GestionCampanias() {
         .select('*')
         .order('anio', { ascending: false });
 
-      if (!error && data && data.length > 0) {
-        setCampanias(data);
+      if (error) {
+        console.error("Error al consultar campañas en Supabase:", error);
+        setCampanias([]);
       } else {
-        const local = JSON.parse(localStorage.getItem('campanias_locales') || '[]');
-        if (local.length === 0) {
-          const defaultList = [
-            { id: 1, nombre: 'Campaña Navideña 2026', anio: 2026, observaciones: 'Campaña Oficial Municipal', activa: true },
-            { id: 2, nombre: 'Campaña Navideña 2025', anio: 2025, observaciones: 'Campaña Año Anterior', activa: false }
-          ];
-          setCampanias(defaultList);
-          localStorage.setItem('campanias_locales', JSON.stringify(defaultList));
-        } else {
-          setCampanias(local);
-        }
+        setCampanias((data || []).map(c => ({
+          ...c,
+          activa: c.estado ? (c.estado === 'INSCRIPCIONES' || c.estado === 'ENTREGAS') : Boolean(c.activa)
+        })));
       }
     } catch (err) {
       console.error(err);
+      setCampanias([]);
     } finally {
       setLoading(false);
     }
@@ -50,23 +45,24 @@ export default function GestionCampanias() {
     setMsg({ type: '', text: '' });
 
     try {
-      await supabase.from('campania').update({ activa: false }).neq('id', 0);
-      const { error } = await supabase.from('campania').update({ activa: true }).eq('id', idToActivate);
+      const targetCamp = campanias.find(c => String(c.id) === String(idToActivate));
+      const estadoEsperado = targetCamp?.estado || 'INSCRIPCIONES';
 
-      if (error) throw error;
+      const { error: rpcError } = await supabase.rpc('cambiar_estado_campania', {
+        p_campania_id: Number(idToActivate),
+        p_estado_esperado: estadoEsperado,
+        p_estado_nuevo: 'INSCRIPCIONES',
+        p_motivo: null
+      });
 
-      const updated = campanias.map(c => ({
-        ...c,
-        activa: String(c.id) === String(idToActivate)
-      }));
-      setCampanias(updated);
-      localStorage.setItem('campanias_locales', JSON.stringify(updated));
+      if (rpcError) throw rpcError;
 
-      setMsg({ type: 'success', text: '¡Campaña activada correctamente! (Las demás campañas han sido desactivadas)' });
+      await fetchCampanias();
+      setMsg({ type: 'success', text: '¡Estado de la campaña actualizado correctamente!' });
 
     } catch (err) {
       console.error("Error al activar campaña:", err);
-      setMsg({ type: 'danger', text: `Error al activar campaña: ${err.message || 'Verifica los permisos.'}` });
+      setMsg({ type: 'danger', text: `Error al actualizar campaña: ${err.message || 'Verifica los permisos.'}` });
     }
   };
 
@@ -94,17 +90,13 @@ export default function GestionCampanias() {
         return;
       }
 
-      if (formData.activa) {
-        await supabase.from('campania').update({ activa: false }).neq('id', 0);
-      }
-
       const { data: newCamp, error: errInsert } = await supabase
         .from('campania')
         .insert([{
           nombre: nombreTrim,
           anio: anioNum,
           observaciones: obsTrim,
-          activa: formData.activa
+          estado: formData.activa ? 'INSCRIPCIONES' : 'COMPLETADA'
         }])
         .select();
 
@@ -112,7 +104,7 @@ export default function GestionCampanias() {
         if (errInsert.code === '42501') {
           setMsg({
             type: 'danger',
-            text: `Error de Permisos.`
+            text: 'Error de Permisos: Tu rol actual no tiene permiso para realizar esta acción.'
           });
           return;
         }
@@ -123,22 +115,7 @@ export default function GestionCampanias() {
         throw errInsert;
       }
 
-      const createdRecord = newCamp && newCamp.length > 0 ? newCamp[0] : {
-        id: Date.now(),
-        nombre: nombreTrim,
-        anio: anioNum,
-        observaciones: obsTrim,
-        activa: formData.activa
-      };
-
-      let updatedCampanias = [...campanias];
-      if (formData.activa) {
-        updatedCampanias = updatedCampanias.map(c => ({ ...c, activa: false }));
-      }
-      updatedCampanias.unshift(createdRecord);
-
-      setCampanias(updatedCampanias);
-      localStorage.setItem('campanias_locales', JSON.stringify(updatedCampanias));
+      await fetchCampanias();
 
       setMsg({ type: 'success', text: '¡Campaña Navideña creada y guardada exitosamente!' });
       setFormData({

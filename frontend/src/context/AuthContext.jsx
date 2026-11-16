@@ -9,18 +9,14 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // 1. Revisar si hay sesión activa en Supabase Auth
+    // Revisar si hay sesión activa en Supabase Auth
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session) {
         setSession(session);
-        fetchProfile(session.user.id);
+        fetchProfile(session.user.id, session.user);
       } else {
-        // 2. Revisar si hay sesión demo en localStorage
-        const demoSession = JSON.parse(localStorage.getItem('demo_session') || 'null');
-        if (demoSession) {
-          setSession(demoSession.session);
-          setProfile(demoSession.profile);
-        }
+        setSession(null);
+        setProfile(null);
         setLoading(false);
       }
     });
@@ -29,16 +25,10 @@ export function AuthProvider({ children }) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       if (session) {
         setSession(session);
-        fetchProfile(session.user.id);
+        fetchProfile(session.user.id, session.user);
       } else {
-        const demoSession = JSON.parse(localStorage.getItem('demo_session') || 'null');
-        if (demoSession) {
-          setSession(demoSession.session);
-          setProfile(demoSession.profile);
-        } else {
-          setSession(null);
-          setProfile(null);
-        }
+        setSession(null);
+        setProfile(null);
         setLoading(false);
       }
     });
@@ -46,75 +36,59 @@ export function AuthProvider({ children }) {
     return () => subscription.unsubscribe();
   }, []);
 
-  const fetchProfile = async (userId) => {
+  const fetchProfile = async (userId, authUser = null) => {
     try {
       const { data, error } = await supabase
         .from('perfil_usuario')
-        .select('*')
+        .select('*, persona(*), lugar_inscripcion(*)')
         .eq('user_id', userId)
         .maybeSingle();
 
       if (error) throw error;
       if (data) {
-        setProfile(data);
+        const rawRol = (data.rol || '').toLowerCase();
+        let normRol = rawRol;
+        if (rawRol === 'super-admin') normRol = 'superadmin';
+        if (rawRol === 'encargado') normRol = 'jjvv';
+
+        const mustChange = Boolean(authUser?.app_metadata?.must_change_password);
+
+        setProfile({
+          ...data,
+          rol: normRol,
+          raw_rol: data.rol,
+          nombre: data.persona?.nombre || authUser?.email || 'Usuario',
+          identificacion: data.persona?.identificacion || '',
+          email: authUser?.email || '',
+          junta_vecinal: data.lugar_inscripcion?.nombre || '',
+          lugar_inscripcion_id: data.lugar_inscripcion?.id || data.lugar_inscripcion,
+          primer_ingreso: mustChange,
+          debe_cambiar_password: mustChange
+        });
       } else {
-        // Buscar en usuarios locales si existe
-        const localUsers = JSON.parse(localStorage.getItem('usuarios_locales') || '[]');
-        const matched = localUsers.find(u => u.id === userId || u.user_id === userId);
-        if (matched) {
-          setProfile(matched);
-        } else {
-          setProfile({ id: userId, user_id: userId, nombre: 'Usuario', rol: 'admin', primer_ingreso: false });
-        }
+        setProfile(null);
       }
     } catch (error) {
-      console.error('Error fetching profile:', error);
-      const localUsers = JSON.parse(localStorage.getItem('usuarios_locales') || '[]');
-      const matched = localUsers.find(u => u.id === userId || u.user_id === userId);
-      setProfile(matched || { id: userId, user_id: userId, nombre: 'Usuario', rol: 'admin', primer_ingreso: false });
+      console.error('Error fetching profile from Supabase:', error);
+      setProfile(null);
     } finally {
       setLoading(false);
     }
   };
 
-  const loginAsDemo = (rol = 'superadmin', nombre = 'Usuario Demo', extra = {}) => {
-    const fakeSession = { user: { id: `demo-${rol}`, email: extra.email || `${rol}@sanjoaquin.cl` } };
-    const fakeProfile = {
-      id: `demo-${rol}`,
-      user_id: `demo-${rol}`,
-      nombre,
-      rol,
-      junta_vecinal: extra.junta_vecinal || (rol === 'jjvv' ? 'Junta Vecinal N°1 - San Joaquín Centro' : undefined),
-      primer_ingreso: extra.primer_ingreso ?? false,
-      debe_cambiar_password: extra.debe_cambiar_password ?? false,
-      ...extra
-    };
-
-    localStorage.setItem('demo_session', JSON.stringify({ session: fakeSession, profile: fakeProfile }));
-    setSession(fakeSession);
-    setProfile(fakeProfile);
+  const loginAsDemo = () => {
+    // Deshabilitado: La autenticación se realiza únicamente contra Supabase Auth
   };
 
-  const completeFirstLoginPasswordChange = (_newPassword) => {
-    setProfile(prev => {
-      const updated = {
-        ...prev,
-        primer_ingreso: false,
-        debe_cambiar_password: false
-      };
-      const demoSession = JSON.parse(localStorage.getItem('demo_session') || 'null');
-      if (demoSession) {
-        localStorage.setItem('demo_session', JSON.stringify({
-          ...demoSession,
-          profile: updated
-        }));
-      }
-      return updated;
-    });
+  const completeFirstLoginPasswordChange = () => {
+    setProfile(prev => prev ? ({
+      ...prev,
+      primer_ingreso: false,
+      debe_cambiar_password: false
+    }) : null);
   };
 
   const logout = async () => {
-    localStorage.removeItem('demo_session');
     setSession(null);
     setProfile(null);
     try {

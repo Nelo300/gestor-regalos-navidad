@@ -130,8 +130,8 @@ export default function FormularioNiño({ onViewList }) {
     }
 
     const edadNum = parseInt(edadVal, 10);
-    if (edadVal === '' || isNaN(edadNum) || edadNum < 0 || edadNum > 15) {
-      setStatus(prev => ({ ...prev, error: 'Los datos ingresados no son válidos: El niño no pertenece a los rangos de edad adecuados (0 a 15 años).' }));
+    if (edadVal === '' || isNaN(edadNum) || edadNum < 0 || edadNum > 10) {
+      setStatus(prev => ({ ...prev, error: 'Los datos ingresados no son válidos: Solo se permiten beneficiarios de 0 a 10 años.' }));
       return;
     }
 
@@ -157,57 +157,28 @@ export default function FormularioNiño({ onViewList }) {
     let nombreDetectado = parsedData.nombre || '';
     let contactoDetectado = parsedData.contacto || '';
 
-    // 1. Si no viene en el QR, buscar en registros locales
-    if (!nombreDetectado) {
+    // Consultar en Supabase si la persona / adulto responsable ya está registrado
+    if (!nombreDetectado || !contactoDetectado) {
       try {
-        const locals = JSON.parse(localStorage.getItem('beneficiarios_locales') || '[]');
-        const cleanScanned = parsedData.rawRut;
-        const matchLocal = locals.find(b => {
-          const bRutClean = (b.adulto_rut || b.adulto_responsable?.rut || '').replace(/[^0-9kK]/g, '');
-          return bRutClean && bRutClean === cleanScanned;
-        });
-        if (matchLocal) {
-          nombreDetectado = matchLocal.adulto_nombre || matchLocal.adulto_responsable?.nombre || '';
-          contactoDetectado = matchLocal.adulto_contacto || matchLocal.adulto_responsable?.contacto || '';
-        }
-      } catch (err) {
-        console.warn('Error al buscar adulto en registros locales:', err);
-      }
-    }
-
-    // 2. Si aún no viene, consultar en Supabase
-    if (!nombreDetectado) {
-      try {
-        const { data: adultoBD } = await supabase
-          .from('adulto_responsable')
-          .select('nombre, contacto')
-          .eq('rut', parsedData.rut)
+        const { data: personaBD } = await supabase
+          .from('persona')
+          .select('id, nombre, adulto_responsable(contacto)')
+          .eq('identificacion', parsedData.rut)
           .maybeSingle();
 
-        if (adultoBD?.nombre) {
-          nombreDetectado = adultoBD.nombre;
-          contactoDetectado = adultoBD.contacto || '';
+        if (personaBD) {
+          if (!nombreDetectado && personaBD.nombre) {
+            nombreDetectado = personaBD.nombre;
+          }
+          const adultoRel = Array.isArray(personaBD.adulto_responsable)
+            ? personaBD.adulto_responsable[0]
+            : personaBD.adulto_responsable;
+          if (!contactoDetectado && adultoRel?.contacto) {
+            contactoDetectado = adultoRel.contacto;
+          }
         }
       } catch (err) {
-        // Ignorar si no está la tabla o RLS
-      }
-    }
-
-    // 3. Catálogo de tutores predefinidos para pruebas/demos
-    if (!nombreDetectado) {
-      const mockAdults = {
-        '15.678.901-2': { nombre: 'María Josefa Pérez Silva', contacto: '+56987654321' },
-        '11.222.333-4': { nombre: 'Carlos Andrés Morales Soto', contacto: '+56911223344' },
-        '12.333.444-5': { nombre: 'Patricia Elena Rojas Vega', contacto: '+56922334455' },
-        '14.567.890-3': { nombre: 'Carolina Beatriz Silva Muñoz', contacto: '+56933445566' },
-        '16.789.012-3': { nombre: 'Esteban Gonzales', contacto: '+56955667788' },
-        '17.890.123-4': { nombre: 'Patricia Andrea', contacto: '+56966778899' },
-        '18.901.234-5': { nombre: 'Alberto Morales', contacto: '+56977889900' }
-      };
-      const found = mockAdults[parsedData.rut];
-      if (found) {
-        nombreDetectado = found.nombre;
-        contactoDetectado = found.contacto;
+        console.warn('Error al consultar adulto en Supabase:', err);
       }
     }
 
@@ -264,11 +235,11 @@ export default function FormularioNiño({ onViewList }) {
       return;
     }
 
-    if (isNaN(ninoEdad) || ninoEdad < 0 || ninoEdad > 15) {
+    if (isNaN(ninoEdad) || ninoEdad < 0 || ninoEdad > 10) {
       setStatus(prev => ({
         ...prev,
         loading: false,
-        error: 'Los datos ingresados no son válidos: El niño no pertenece a los rangos de edad adecuados (0 a 15 años).'
+        error: 'Los datos ingresados no son válidos: Solo se permiten beneficiarios de 0 a 10 años.'
       }));
       return;
     }
@@ -284,62 +255,27 @@ export default function FormularioNiño({ onViewList }) {
 
     try {
       const payload = {
-        "adulto_responsable": {
-          "rut": adultoRut,
-          "nombre": adultoNombre,
-          "contacto": adultoContacto,
-          "origen_datos": formData.adulto_origen,
-          "serial_cedula": formData.adulto_serial || null
+        beneficiario: {
+          identificacion: ninoId,
+          nombre: ninoNombre,
+          edad: String(ninoEdad),
+          sexo: ninoSexo
         },
-        "beneficiario": {
-          "rut": ninoId, // En la BD se almacena en el campo de identificación
-          "identificador": ninoId,
-          "tipo_identificacion": tipoIdentificacion,
-          "nombre": ninoNombre,
-          "edad": ninoEdad,
-          "sexo": ninoSexo
+        adulto_responsable: {
+          identificacion: adultoRut,
+          nombre: adultoNombre,
+          contacto: adultoContacto
         }
       };
 
-      // 1. Invocar función edge de Supabase si está disponible
-      const { error } = await supabase.functions.invoke('crear-inscripcion', { body: JSON.stringify(payload) });
+      const { data: rpcResult, error: rpcError } = await supabase.rpc('registrar_inscripcion', {
+        p_payload: payload
+      });
 
-      if (error instanceof FunctionsHttpError) {
-        const httpStatus = error.context.status;
-        const body = await error.context.json().catch(() => null);
-
-        if (httpStatus === 403 && body?.error === 'beneficiario_already_enrolled') {
-          setStatus({
-            loading: false,
-            error: `El niño/a con ${tipoIdentificacion} ${ninoId} ya está registrado/a en la campaña de este año.`,
-            success: '',
-            registeredName: '',
-            registeredId: '',
-            registeredTipo: tipoIdentificacion
-          });
-          return;
-        } else if (httpStatus === 403 && body?.error === 'no_active_campania') {
-          setStatus({
-            loading: false,
-            error: `No hay campaña navideña activa en este momento para inscribir beneficiarios.`,
-            success: '',
-            registeredName: '',
-            registeredId: '',
-            registeredTipo: tipoIdentificacion
-          });
-          return;
-        }
-      }
-
-      // 2. Guardado y sincronización en localStorage (respaldo offline resiliente)
-      const currentLocals = JSON.parse(localStorage.getItem('beneficiarios_locales') || '[]');
-
-      // Comprobar si ya existe por identificador
-      const exists = currentLocals.some(b => (b.rut === ninoId || b.identificador === ninoId));
-      if (exists) {
+      if (rpcError) {
         setStatus({
           loading: false,
-          error: `El niño/a con ${tipoIdentificacion} ${ninoId} ya fue inscrito con anterioridad en esta campaña.`,
+          error: rpcError.message || 'No se pudo registrar la inscripción.',
           success: '',
           registeredName: '',
           registeredId: '',
@@ -348,30 +284,22 @@ export default function FormularioNiño({ onViewList }) {
         return;
       }
 
-      const newRecord = {
-        id: Date.now(),
-        rut: ninoId,
-        identificador: ninoId,
-        tipo_identificacion: tipoIdentificacion,
-        nombre: ninoNombre,
-        edad: ninoEdad,
-        sexo: ninoSexo,
-        adulto_rut: adultoRut,
-        adulto_nombre: adultoNombre,
-        adulto_contacto: adultoContacto,
-        adulto_origen: formData.adulto_origen,
-        adulto_serial: formData.adulto_serial,
-        junta_vecinal: 'Junta Vecinal N°1 - San Joaquín Centro',
-        fecha_inscripcion: new Date().toLocaleDateString('es-CL')
-      };
-
-      const updatedLocals = [newRecord, ...currentLocals];
-      localStorage.setItem('beneficiarios_locales', JSON.stringify(updatedLocals));
+      if (rpcResult && rpcResult.ok === false) {
+        setStatus({
+          loading: false,
+          error: rpcResult.mensaje || 'No se pudo registrar la inscripción.',
+          success: '',
+          registeredName: '',
+          registeredId: '',
+          registeredTipo: tipoIdentificacion
+        });
+        return;
+      }
 
       setStatus({
         loading: false,
         error: '',
-        success: `¡${tipoIdentificacion === 'IPE' ? 'Niño/a con IPE' : 'Niño/a'} ${ninoNombre} inscrito/a exitosamente!`,
+        success: rpcResult?.mensaje || `¡${tipoIdentificacion === 'IPE' ? 'Niño/a con IPE' : 'Niño/a'} ${ninoNombre} inscrito/a exitosamente!`,
         registeredName: ninoNombre,
         registeredId: ninoId,
         registeredTipo: tipoIdentificacion
@@ -528,13 +456,13 @@ export default function FormularioNiño({ onViewList }) {
                       className="form-control bg-light"
                       name="edad"
                       min="0"
-                      max="15"
+                      max="10"
                       placeholder="Ej. 6"
                       value={formData.edad}
                       onChange={handleChange}
                       required
                     />
-                    <div className="form-text small text-muted">Beneficiarios hasta 15 años.</div>
+                    <div className="form-text small text-muted">Beneficiarios de 0 a 10 años.</div>
                   </div>
 
                   <div className="col-md-6">
