@@ -4,6 +4,7 @@ import GestionCampanias from '../components/GestionCampanias';
 import TablaBeneficiarios from '../components/TablaBeneficiarios';
 import FormularioNiño from '../components/FormularioNiño';
 import GestionEncargados from '../components/GestionEncargados';
+import HistorialAuditoria from '../components/HistorialAuditoria';
 
 export default function DashboardAdmin() {
   const [activeView, setActiveView] = useState('encargados');
@@ -89,6 +90,20 @@ export default function DashboardAdmin() {
             </button>
           </div>
         </div>
+
+        <div className="col-md">
+          <div
+            className={`card h-100 shadow-sm border-0 p-3 cursor-pointer ${activeView === 'auditoria' ? 'bg-primary text-white' : 'glass'}`}
+            style={{ cursor: 'pointer' }}
+            onClick={() => setActiveView('auditoria')}
+          >
+            <h6 className="fw-bold mb-1">Auditoría</h6>
+            <small className={activeView === 'auditoria' ? 'text-white-50' : 'text-muted'}>Historial de Cambios</small>
+            <button className={`btn btn-sm rounded-pill mt-3 ${activeView === 'auditoria' ? 'btn-light text-primary fw-bold' : 'btn-outline-primary'}`}>
+              Ver Auditoría
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* Contenido según vista activa */}
@@ -98,6 +113,7 @@ export default function DashboardAdmin() {
         {activeView === 'campanias' && <GestionCampanias />}
         {activeView === 'beneficiarios' && <TablaBeneficiarios />}
         {activeView === 'nuevo' && <FormularioNiño onViewList={() => setActiveView('beneficiarios')} />}
+        {activeView === 'auditoria' && <HistorialAuditoria />}
       </div>
     </div>
   );

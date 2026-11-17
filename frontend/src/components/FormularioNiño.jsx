@@ -21,8 +21,10 @@ export default function FormularioNiño({ onViewList }) {
     adulto_nombre: '',
     adulto_contacto: '',
     adulto_origen: '', // Solo se establece en 'QR_CARNET' tras escanear el carnet
-    adulto_serial: ''
+    adulto_serial: '',
+    justificacion: ''
   });
+  const [requiresJustification, setRequiresJustification] = useState(false);
 
   const [status, setStatus] = useState({
     loading: false,
@@ -61,8 +63,10 @@ export default function FormularioNiño({ onViewList }) {
       adulto_nombre: '',
       adulto_contacto: '',
       adulto_origen: '',
-      adulto_serial: ''
+      adulto_serial: '',
+      justificacion: ''
     });
+    setRequiresJustification(false);
     setTipoIdentificacion('RUT');
     setQrScannedData(null);
     setStatus({ loading: false, error: '', success: '', registeredName: '', registeredId: '', registeredTipo: 'RUT' });
@@ -265,7 +269,8 @@ export default function FormularioNiño({ onViewList }) {
           identificacion: adultoRut,
           nombre: adultoNombre,
           contacto: adultoContacto
-        }
+        },
+        ...(formData.justificacion?.trim() ? { justificacion: formData.justificacion.trim() } : {})
       };
 
       const { data: rpcResult, error: rpcError } = await supabase.rpc('registrar_inscripcion', {
@@ -273,6 +278,9 @@ export default function FormularioNiño({ onViewList }) {
       });
 
       if (rpcError) {
+        if (rpcError.message?.toLowerCase().includes('duplicada')) {
+          setRequiresJustification(true);
+        }
         setStatus({
           loading: false,
           error: rpcError.message || 'No se pudo registrar la inscripción.',
@@ -285,6 +293,9 @@ export default function FormularioNiño({ onViewList }) {
       }
 
       if (rpcResult && rpcResult.ok === false) {
+        if (rpcResult.mensaje?.toLowerCase().includes('duplicada')) {
+          setRequiresJustification(true);
+        }
         setStatus({
           loading: false,
           error: rpcResult.mensaje || 'No se pudo registrar la inscripción.',
@@ -592,6 +603,25 @@ export default function FormularioNiño({ onViewList }) {
                             Para avisos y citaciones de entrega de juguetes.
                           </div>
                         </div>
+
+                        {requiresJustification && (
+                          <div className="col-12 mt-3">
+                            <div className="p-3 bg-warning bg-opacity-10 border border-warning rounded-3">
+                              <label className="form-label fw-bold text-dark small mb-1">
+                                Justificación por Inscripción Duplicada (Obligatorio) *
+                              </label>
+                              <textarea
+                                className="form-control bg-white"
+                                name="justificacion"
+                                rows="2"
+                                placeholder="Explica el motivo por el cual se solicita inscribir nuevamente a este niño/a (quedará en estado POR_CONFIRMAR para revisión de Administración)..."
+                                value={formData.justificacion}
+                                onChange={handleChange}
+                                required
+                              />
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </div>
                   )}

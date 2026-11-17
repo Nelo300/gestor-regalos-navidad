@@ -5,6 +5,7 @@ import GestionCampanias from '../components/GestionCampanias';
 import TablaBeneficiarios from '../components/TablaBeneficiarios';
 import FormularioNiño from '../components/FormularioNiño';
 import GestionEncargados from '../components/GestionEncargados';
+import HistorialAuditoria from '../components/HistorialAuditoria';
 
 export default function DashboardSuperAdmin() {
   const [activeTab, setActiveTab] = useState('usuarios');
@@ -80,6 +81,16 @@ export default function DashboardSuperAdmin() {
             <small className={activeTab === 'nuevo_nino' ? 'text-white-50' : 'text-muted'}>Formulario Completo</small>
           </button>
         </div>
+
+        <div className="col-md-4 col-lg">
+          <button
+            className={`card h-100 shadow-sm border-0 w-100 text-start p-3 ${activeTab === 'auditoria' ? 'bg-danger text-white' : 'glass text-dark'}`}
+            onClick={() => setActiveTab('auditoria')}
+          >
+            <h6 className="fw-bold mb-1">Auditoría</h6>
+            <small className={activeTab === 'auditoria' ? 'text-white-50' : 'text-muted'}>Registro de Eventos</small>
+          </button>
+        </div>
       </div>
 
       {/* Vista Dinámica según Tab seleccionada */}
@@ -90,6 +101,7 @@ export default function DashboardSuperAdmin() {
         {activeTab === 'jjvv' && <GestionJJVV />}
         {activeTab === 'beneficiarios' && <TablaBeneficiarios />}
         {activeTab === 'nuevo_nino' && <FormularioNiño onViewList={() => setActiveTab('beneficiarios')} />}
+        {activeTab === 'auditoria' && <HistorialAuditoria />}
       </div>
     </div>
   );

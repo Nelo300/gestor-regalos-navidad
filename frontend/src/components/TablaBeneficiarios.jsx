@@ -15,6 +15,14 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
   // Búsqueda manual (no en tiempo real)
   const [searchInput, setSearchInput] = useState('');
   const [activeSearch, setActiveSearch] = useState('');
+  const [actionMsg, setActionMsg] = useState({ type: '', text: '' });
+
+  // Modales para resolver inscripción duplicada (POR_CONFIRMAR) y registrar entrega
+  const [rejectModalItem, setRejectModalItem] = useState(null);
+  const [motivoRechazo, setMotivoRechazo] = useState('');
+  const [entregaModalItem, setEntregaModalItem] = useState(null);
+  const [entregaForm, setEntregaForm] = useState({ recibio_encargado: false, observaciones: '' });
+  const [actionLoading, setActionLoading] = useState(false);
 
   useEffect(() => {
     fetchBeneficiarios();
@@ -106,6 +114,7 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
 
         mappedRecords.push({
           id: insc.id,
+          inscripcion_id: insc.id,
           beneficiario_id: ben.id,
           rut: ident,
           identificador: ident,
@@ -113,12 +122,15 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
           edad: ben.edad,
           sexo: ben.sexo,
           estado_inscripcion: insc.estado,
+          campania_estado: insc.campania?.estado || '',
+          observaciones: insc.observaciones || '',
           junta_vecinal: lugarNombre,
           lugar_inscripcion_id: insc.lugar_inscripcion_id,
           adulto_nombre: adulto?.nombre || 'Tutor Responsable',
           adulto_rut: adulto?.rut || 'Sin RUT',
           adulto_contacto: adulto?.contacto || 'Sin contacto',
-          fecha_inscripcion: insc.fecha_inscripcion
+          fecha_inscripcion: insc.fecha_inscripcion,
+          fecha_hora_entrega: insc.fecha_hora_entrega
         });
       });
 
@@ -162,6 +174,107 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
   const handleClearSearch = () => {
     setSearchInput('');
     setActiveSearch('');
+  };
+
+  // Resolver inscripción duplicada (CONFIRMADA / CANCELADA) invocando RPC resolver_inscripcion
+  const handleResolverInscripcion = async (inscripcionId, resultado, motivo = null) => {
+    setActionLoading(true);
+    setActionMsg({ type: '', text: '' });
+    try {
+      const { error } = await supabase.rpc('resolver_inscripcion', {
+        p_inscripcion_id: Number(inscripcionId),
+        p_resultado: resultado,
+        p_motivo: motivo
+      });
+
+      if (error) {
+        setActionMsg({ type: 'danger', text: error.message || 'No se pudo resolver la inscripción.' });
+        return;
+      }
+
+      setRejectModalItem(null);
+      setMotivoRechazo('');
+      await fetchBeneficiarios();
+      setActionMsg({
+        type: 'success',
+        text: resultado === 'CONFIRMADA'
+          ? 'Inscripción confirmada exitosamente.'
+          : 'Inscripción rechazada y cancelada.'
+      });
+    } catch (err) {
+      setActionMsg({ type: 'danger', text: err.message || 'Error al resolver la inscripción.' });
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  // Registrar entrega de regalo invocando RPC registrar_entrega
+  const handleRegistrarEntrega = async (e) => {
+    e.preventDefault();
+    if (!entregaModalItem) return;
+    setActionLoading(true);
+    setActionMsg({ type: '', text: '' });
+
+    try {
+      const payload = {
+        id_inscripcion: String(entregaModalItem.inscripcion_id),
+        recibio_encargado: Boolean(entregaForm.recibio_encargado),
+        ...(entregaForm.observaciones?.trim() ? { observaciones: entregaForm.observaciones.trim() } : {}),
+        ...(entregaModalItem.lugar_inscripcion_id ? { lugar_entrega_id: String(entregaModalItem.lugar_inscripcion_id) } : {})
+      };
+
+      const { data, error } = await supabase.rpc('registrar_entrega', {
+        p_payload: payload
+      });
+
+      if (error) {
+        setActionMsg({ type: 'danger', text: error.message || 'No se pudo registrar la entrega.' });
+        return;
+      }
+
+      if (data && data.ok === false) {
+        setActionMsg({ type: 'danger', text: data.mensaje || 'No se pudo registrar la entrega.' });
+        return;
+      }
+
+      setEntregaModalItem(null);
+      setEntregaForm({ recibio_encargado: false, observaciones: '' });
+      await fetchBeneficiarios();
+      setActionMsg({ type: 'success', text: data?.mensaje || 'Entrega de regalo registrada correctamente.' });
+    } catch (err) {
+      setActionMsg({ type: 'danger', text: err.message || 'Error al registrar la entrega.' });
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  // Exportar nómina actual a CSV (compatible con Excel)
+  const handleExportCSV = () => {
+    const headers = ['Identificacion', 'Nombre Nino/a', 'Edad', 'Sexo', 'Adulto Responsable', 'RUT Adulto', 'Contacto', 'Lugar / JJVV', 'Estado'];
+    const rows = filtered.map(b => [
+      b.identificador || b.rut || '',
+      b.nombre || '',
+      b.edad ?? '',
+      b.sexo || '',
+      b.adulto_nombre || '',
+      b.adulto_rut || '',
+      b.adulto_contacto || '',
+      typeof b.junta_vecinal === 'object' ? (b.junta_vecinal?.nombre || '') : (b.junta_vecinal || ''),
+      b.estado_inscripcion || 'REGISTRADO'
+    ]);
+
+    const csvContent = '\uFEFF' + [headers, ...rows]
+      .map(row => row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';'))
+      .join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `nomina_beneficiarios_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
 
   const isAdminOrSuperAdmin = profile?.rol === 'admin' || profile?.rol === 'superadmin';
@@ -252,6 +365,15 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
           )}
         </div>
         <div className="d-flex align-items-center gap-2">
+          {isAdminOrSuperAdmin && filtered.length > 0 && (
+            <button
+              className="btn btn-success btn-sm rounded-pill fw-semibold"
+              onClick={handleExportCSV}
+              title="Descargar nómina en CSV para Excel"
+            >
+              Descargar CSV
+            </button>
+          )}
           <button
             className="btn btn-outline-light btn-sm rounded-pill"
             onClick={fetchBeneficiarios}
@@ -266,6 +388,11 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
       </div>
 
       <div className="card-body p-4">
+        {actionMsg.text && (
+          <div className={`alert alert-${actionMsg.type} rounded-3 py-2 small mb-3`}>
+            {actionMsg.text}
+          </div>
+        )}
         {/* Banner de selección de sector para Administradores */}
         {isAdminOrSuperAdmin && (
           <div className="alert alert-info py-2 px-3 mb-3 rounded-3 border-0 d-flex flex-wrap align-items-center justify-content-between gap-2 small shadow-sm">
@@ -398,6 +525,7 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
                   <th>Edad / Sexo</th>
                   <th>Adulto Responsable</th>
                   <th>Junta Vecinal</th>
+                  <th>Estado / Acciones</th>
                 </tr>
               </thead>
               <tbody>
@@ -416,30 +544,82 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
                         <strong className="text-danger">{idValue}</strong>
                       </td>
                       <td>
-                        <span className="fw-bold text-dark">{item.nombre}</span>
+                        <span className="fw-bold text-dark d-block">{item.nombre}</span>
+                        {item.observaciones && (
+                          <small className="text-muted fst-italic">Obs: {item.observaciones}</small>
+                        )}
                       </td>
                       <td>
                         {item.edad} años ({item.sexo === 'F' ? 'Femenino' : 'Masculino'})
                       </td>
                       <td>
                         <div className="fw-medium">
-                          {item.adulto_nombre || item.adulto_responsable?.nombre || 'Tutor'}{' '}
-                          {item.adulto_origen === 'QR_CARNET' ? (
-                            <span className="badge bg-success bg-opacity-25 text-success py-0 px-1 rounded-pill small" title="Cédula escaneada vía QR">
-                              QR ✓
-                            </span>
-                          ) : (
-                            <span className="badge bg-light text-secondary border py-0 px-1 rounded-pill small" title="Datos del tutor ingresados manualmente">
-                              Manual
-                            </span>
-                          )}
+                          {item.adulto_nombre || item.adulto_responsable?.nombre || 'Tutor'}
                         </div>
                         <div className="small text-muted">{item.adulto_contacto || item.adulto_responsable?.contacto || item.adulto_rut || ''}</div>
                       </td>
                       <td>
                         <span className="badge bg-secondary">
-                          {typeof item.junta_vecinal === 'object' ? (item.junta_vecinal?.nombre || 'JJVV San Joaquín') : (item.junta_vecinal || 'JJVV San Joaquín')}
+                          {typeof item.junta_vecinal === 'object' ? (item.junta_vecinal?.nombre || 'Sin Sector') : (item.junta_vecinal || 'Sin Sector')}
                         </span>
+                      </td>
+                      <td>
+                        <div className="d-flex flex-wrap align-items-center gap-1">
+                          {item.estado_inscripcion === 'POR_CONFIRMAR' && (
+                            <span className="badge bg-warning text-dark">POR CONFIRMAR</span>
+                          )}
+                          {item.estado_inscripcion === 'CONFIRMADA' && (
+                            <span className="badge bg-success">CONFIRMADA</span>
+                          )}
+                          {item.estado_inscripcion === 'ENTREGADA' && (
+                            <span className="badge bg-primary">ENTREGADA ✓</span>
+                          )}
+                          {!item.estado_inscripcion && (
+                            <span className="badge bg-light text-dark border">REGISTRADO</span>
+                          )}
+
+                          {/* Botones de revisión para Admin/SuperAdmin si está POR_CONFIRMAR */}
+                          {isAdminOrSuperAdmin && item.estado_inscripcion === 'POR_CONFIRMAR' && item.inscripcion_id && (
+                            <div className="d-flex gap-1 ms-1">
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-success py-0 px-2"
+                                disabled={actionLoading}
+                                onClick={() => handleResolverInscripcion(item.inscripcion_id, 'CONFIRMADA')}
+                                title="Confirmar inscripción duplicada"
+                              >
+                                Aprobar
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-outline-danger py-0 px-2"
+                                disabled={actionLoading}
+                                onClick={() => {
+                                  setRejectModalItem(item);
+                                  setMotivoRechazo('');
+                                }}
+                                title="Rechazar inscripción duplicada"
+                              >
+                                Rechazar
+                              </button>
+                            </div>
+                          )}
+
+                          {/* Botón para registrar entrega si la inscripción está CONFIRMADA */}
+                          {item.estado_inscripcion === 'CONFIRMADA' && item.inscripcion_id && (
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-outline-primary py-0 px-2 ms-1"
+                              onClick={() => {
+                                setEntregaModalItem(item);
+                                setEntregaForm({ recibio_encargado: false, observaciones: '' });
+                              }}
+                              title="Registrar entrega de juguete"
+                            >
+                              Entregar
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -614,6 +794,134 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
                   Cerrar
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal para rechazar inscripción duplicada con motivo obligatorio */}
+      {rejectModalItem && (
+        <div
+          className="modal fade show d-block"
+          tabIndex="-1"
+          style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)', zIndex: 1055 }}
+          onClick={() => setRejectModalItem(null)}
+        >
+          <div className="modal-dialog modal-dialog-centered" onClick={e => e.stopPropagation()}>
+            <div className="modal-content border-0 shadow rounded-3">
+              <div className="modal-header bg-danger text-white">
+                <h5 className="modal-title fw-bold mb-0">Rechazar Inscripción: {rejectModalItem.nombre}</h5>
+                <button
+                  type="button"
+                  className="btn-close btn-close-white"
+                  onClick={() => setRejectModalItem(null)}
+                />
+              </div>
+              <div className="modal-body p-4">
+                <label className="form-label fw-semibold small text-dark">
+                  Motivo de rechazo / cancelación (obligatorio) *
+                </label>
+                <textarea
+                  className="form-control"
+                  rows="3"
+                  placeholder="Indica el motivo para rechazar esta inscripción duplicada..."
+                  value={motivoRechazo}
+                  onChange={e => setMotivoRechazo(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="modal-footer bg-light">
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary"
+                  onClick={() => setRejectModalItem(null)}
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger fw-semibold"
+                  disabled={actionLoading || !motivoRechazo.trim()}
+                  onClick={() => handleResolverInscripcion(rejectModalItem.inscripcion_id, 'CANCELADA', motivoRechazo.trim())}
+                >
+                  {actionLoading ? 'Procesando...' : 'Confirmar Rechazo'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal para registrar entrega de regalo */}
+      {entregaModalItem && (
+        <div
+          className="modal fade show d-block"
+          tabIndex="-1"
+          style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)', zIndex: 1055 }}
+          onClick={() => setEntregaModalItem(null)}
+        >
+          <div className="modal-dialog modal-dialog-centered" onClick={e => e.stopPropagation()}>
+            <div className="modal-content border-0 shadow rounded-3">
+              <div className="modal-header bg-primary text-white">
+                <h5 className="modal-title fw-bold mb-0">Registrar Entrega de Regalo</h5>
+                <button
+                  type="button"
+                  className="btn-close btn-close-white"
+                  onClick={() => setEntregaModalItem(null)}
+                />
+              </div>
+              <form onSubmit={handleRegistrarEntrega}>
+                <div className="modal-body p-4">
+                  <div className="p-3 bg-light rounded-3 border mb-3 small">
+                    <div><strong>Beneficiario/a:</strong> {entregaModalItem.nombre} ({entregaModalItem.identificador || entregaModalItem.rut})</div>
+                    <div><strong>Adulto Responsable:</strong> {entregaModalItem.adulto_nombre} ({entregaModalItem.adulto_rut})</div>
+                    <div><strong>Lugar / Sector:</strong> {entregaModalItem.junta_vecinal}</div>
+                  </div>
+
+                  <div className="form-check mb-3">
+                    <input
+                      className="form-check-input"
+                      type="checkbox"
+                      id="chkRecibioEncargado"
+                      checked={entregaForm.recibio_encargado}
+                      onChange={e => setEntregaForm(prev => ({ ...prev, recibio_encargado: e.target.checked }))}
+                    />
+                    <label className="form-check-label fw-semibold small text-dark" htmlFor="chkRecibioEncargado">
+                      Recibió el encargado en representación del tutor
+                    </label>
+                  </div>
+
+                  <div>
+                    <label className="form-label fw-semibold small text-dark">
+                      Observaciones {entregaForm.recibio_encargado ? '(Obligatorio) *' : '(Opcional)'}
+                    </label>
+                    <textarea
+                      className="form-control"
+                      rows="2"
+                      placeholder="Observaciones de la entrega..."
+                      value={entregaForm.observaciones}
+                      onChange={e => setEntregaForm(prev => ({ ...prev, observaciones: e.target.value }))}
+                      required={entregaForm.recibio_encargado}
+                    />
+                  </div>
+                </div>
+                <div className="modal-footer bg-light">
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary"
+                    onClick={() => setEntregaModalItem(null)}
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn btn-primary fw-semibold"
+                    disabled={actionLoading || (entregaForm.recibio_encargado && !entregaForm.observaciones.trim())}
+                  >
+                    {actionLoading ? 'Registrando...' : 'Confirmar Entrega'}
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         </div>
