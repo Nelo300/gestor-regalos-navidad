@@ -147,13 +147,13 @@ Deno.serve(async (req: Request) => {
     }
     const creatorRole = profiles[0].rol;
     if (creatorRole === 'admin' && role !== 'encargado') {
-      return jsonResponse({ ok: false, mensaje: 'Un admin solo puede crear encargados.' }, 403);
+      return jsonResponse({ ok: false, mensaje: 'No tienes permisos.' }, 403);
     }
     if (creatorRole === 'super-admin' && !['encargado', 'admin'].includes(role)) {
-      return jsonResponse({ ok: false, mensaje: 'Un super-admin puede crear encargados o admins, no super-admins.' }, 403);
+      return jsonResponse({ ok: false, mensaje: 'No tienes permisos.' }, 403);
     }
     if (!['admin', 'super-admin'].includes(String(creatorRole))) {
-      return jsonResponse({ ok: false, mensaje: 'Solo un admin o super-admin puede crear usuarios.' }, 403);
+      return jsonResponse({ ok: false, mensaje: 'No tienes permisos.' }, 403);
     }
 
     const { response: createResponse, data: createdData } = await authAdminRequest('users', 'POST', {

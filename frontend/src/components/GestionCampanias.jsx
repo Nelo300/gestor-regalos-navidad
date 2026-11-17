@@ -69,6 +69,10 @@ export default function GestionCampanias() {
       });
 
       if (error) {
+        if (error.code === '42501' || error.message === 'NO_AUTORIZADO') {
+          setMsg({ type: 'danger', text: 'No tienes permisos.' });
+          return;
+        }
         const detail = error.details || error.hint || error.message || 'No se pudo cambiar el estado.';
         setMsg({ type: 'danger', text: detail });
         return;
@@ -88,7 +92,7 @@ export default function GestionCampanias() {
       });
     } catch (err) {
       console.error("Error al cambiar estado de campaña:", err);
-      setMsg({ type: 'danger', text: `Error al actualizar estado: ${err.message || 'Verifica tus permisos (requiere rol Super Admin).'}` });
+      setMsg({ type: 'danger', text: 'No tienes permisos.' });
     }
   };
 
@@ -172,7 +176,7 @@ export default function GestionCampanias() {
       console.error('Error guardando tipos de regalo:', err);
       setMsg({
         type: 'danger',
-        text: `No se pudieron guardar los tipos de regalo: ${err.message || 'Verifica los permisos de escritura.'}`
+        text: err.code === '42501' ? 'No tienes permisos.' : `No se pudieron guardar los tipos de regalo: ${err.message || 'Inténtalo de nuevo.'}`
       });
     } finally {
       setLoadingRegalos(false);
@@ -217,7 +221,7 @@ export default function GestionCampanias() {
         if (errInsert.code === '42501') {
           setMsg({
             type: 'danger',
-            text: 'Error de Permisos: Tu rol actual no tiene permiso para crear campañas.'
+            text: 'No tienes permisos.'
           });
           return;
         }

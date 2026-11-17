@@ -36,7 +36,7 @@ export default function HistorialAuditoria() {
       });
 
       if (error) {
-        setErrorMsg(error.message || 'No se pudo consultar el historial de auditoría.');
+        setErrorMsg(error.code === '42501' ? 'No tienes permisos.' : (error.message || 'No se pudo consultar el historial de auditoría.'));
         setRegistros([]);
       } else {
         setRegistros(data || []);

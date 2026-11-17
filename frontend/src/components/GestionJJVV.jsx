@@ -81,7 +81,10 @@ export default function GestionJJVV() {
 
     } catch (err) {
       console.error("Error al crear JJVV:", err);
-      setMsg({ type: 'danger', text: `Error al guardar: ${err.message || 'Verifica los permisos o la conexión.'}` });
+      setMsg({
+        type: 'danger',
+        text: err.code === '42501' ? 'No tienes permisos.' : `Error al guardar: ${err.message || 'Inténtalo de nuevo.'}`
+      });
     }
   };
 

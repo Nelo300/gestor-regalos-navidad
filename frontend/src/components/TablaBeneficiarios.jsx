@@ -188,7 +188,10 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
       });
 
       if (error) {
-        setActionMsg({ type: 'danger', text: error.message || 'No se pudo resolver la inscripción.' });
+        setActionMsg({
+          type: 'danger',
+          text: (error.code === '42501' || error.code === '28000') ? 'No tienes permisos.' : (error.message || 'No se pudo resolver la inscripción.')
+        });
         return;
       }
 
