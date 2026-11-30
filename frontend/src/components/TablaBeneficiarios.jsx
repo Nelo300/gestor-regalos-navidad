@@ -11,6 +11,8 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
   const [showSectorModal, setShowSectorModal] = useState(false);
   const [juntasList, setJuntasList] = useState([]);
   const [selectedAdultModal, setSelectedAdultModal] = useState(null);
+  const [showResumenGastos, setShowResumenGastos] = useState(true);
+  const [tiposRegaloList, setTiposRegaloList] = useState([]);
   const [dbConnected, setDbConnected] = useState(true);
 
   // Búsqueda manual (no en tiempo real)
@@ -66,34 +68,60 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
   const fetchBeneficiarios = async () => {
     setLoading(true);
     try {
-      const [resInscripciones, resBeneficiarios, resAdultos] = await Promise.all([
+      const [resInscripciones, resAdultos, resRegalos] = await Promise.all([
         supabase
           .from('inscripcion')
           .select(`
             *,
             beneficiario (*, persona (*)),
             lugar_inscripcion (*),
+            perfil_usuario (*, lugar_inscripcion (*)),
             campania (*)
           `)
           .neq('estado', 'CANCELADA')
           .order('id', { ascending: false }),
         supabase
-          .from('beneficiario')
-          .select('*, persona (*)')
-          .order('id', { ascending: false }),
-        supabase
           .from('adulto_responsable')
-          .select('*, persona (*)')
+          .select('*, persona (*)'),
+        supabase
+          .from('tipo_regalo')
+          .select('*')
       ]);
 
-      if (resBeneficiarios.error && resInscripciones.error) {
-        console.warn("Error consultando Supabase:", resBeneficiarios.error || resInscripciones.error);
+      if (resInscripciones.error) {
+        console.warn("Error consultando inscripciones:", resInscripciones.error);
         setDbConnected(false);
         setBeneficiarios([]);
         return;
       }
 
       setDbConnected(true);
+
+      const tiposRegalo = resRegalos.data || [];
+      setTiposRegaloList(tiposRegalo);
+      const getRangoEdad = (edadNum) => {
+        const e = Number(edadNum);
+        if (isNaN(e) || e < 0) return '';
+        if (e <= 3) return '0-3';
+        if (e <= 7) return '4-7';
+        return '8-10';
+      };
+
+      const findRegaloForNino = (edad, sexo, campaniaId = null) => {
+        const rango = getRangoEdad(edad);
+        const sexoClean = String(sexo || '').toUpperCase();
+        if (!rango || !sexoClean) return null;
+
+        if (campaniaId) {
+          const exact = tiposRegalo.find(
+            r => Number(r.campania) === Number(campaniaId) && r.rango_edad === rango && r.sexo_dirigido === sexoClean
+          );
+          if (exact) return exact;
+        }
+        return tiposRegalo.find(
+          r => r.rango_edad === rango && r.sexo_dirigido === sexoClean
+        ) || null;
+      };
 
       const adultosMap = new Map();
       (resAdultos.data || []).forEach(ad => {
@@ -106,59 +134,43 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
       });
 
       const mappedRecords = [];
-      const seenBeneficiarioIds = new Set();
 
-      // 1. Mapear desde inscripciones activas en Supabase
+      // Mapear desde inscripciones activas usando el lugar de la inscripción o el lugar del encargado que la registró
       (resInscripciones.data || []).forEach(insc => {
         const ben = insc.beneficiario;
         if (!ben) return;
-        seenBeneficiarioIds.add(ben.id);
 
         const ident = ben.persona?.identificacion || '';
         const nombreNino = ben.persona?.nombre || '';
         const adulto = adultosMap.get(insc.adulto_responsable_id);
-        const lugarNombre = insc.lugar_inscripcion?.nombre || 'Sin Sector';
+        const lugarObj = insc.lugar_inscripcion || insc.perfil_usuario?.lugar_inscripcion;
+        const lugarNombre = lugarObj?.nombre || 'Sin Sector';
+        const lugarId = insc.lugar_inscripcion_id || lugarObj?.id || insc.perfil_usuario?.lugar_inscripcion;
+        const regaloMatch = findRegaloForNino(ben.edad, ben.sexo, insc.campania_id);
 
         mappedRecords.push({
           id: insc.id,
           inscripcion_id: insc.id,
           beneficiario_id: ben.id,
+          campania_id: insc.campania_id,
           rut: ident,
           identificador: ident,
           nombre: nombreNino,
           edad: ben.edad,
+          rango_edad: getRangoEdad(ben.edad),
           sexo: ben.sexo,
+          regalo_nombre: regaloMatch?.nombre || 'Sin regalo asignado',
+          regalo_precio: regaloMatch?.precio ?? 0,
           estado_inscripcion: insc.estado,
           campania_estado: insc.campania?.estado || '',
           observaciones: insc.observaciones || '',
           junta_vecinal: lugarNombre,
-          lugar_inscripcion_id: insc.lugar_inscripcion_id,
+          lugar_inscripcion_id: lugarId,
           adulto_nombre: adulto?.nombre || 'Tutor Responsable',
           adulto_rut: adulto?.rut || 'Sin RUT',
           adulto_contacto: adulto?.contacto || 'Sin contacto',
           fecha_inscripcion: insc.fecha_inscripcion,
           fecha_hora_entrega: insc.fecha_hora_entrega
-        });
-      });
-
-      // 2. Incluir beneficiarios de la tabla beneficiario que aún no tengan fila visible en inscripcion
-      (resBeneficiarios.data || []).forEach(ben => {
-        if (seenBeneficiarioIds.has(ben.id)) return;
-        const ident = ben.persona?.identificacion || '';
-        const nombreNino = ben.persona?.nombre || '';
-
-        mappedRecords.push({
-          id: `ben-${ben.id}`,
-          beneficiario_id: ben.id,
-          rut: ident,
-          identificador: ident,
-          nombre: nombreNino,
-          edad: ben.edad,
-          sexo: ben.sexo,
-          junta_vecinal: 'Sin Sector Asignado',
-          adulto_nombre: 'Sin Tutor Asignado',
-          adulto_rut: 'Sin RUT',
-          adulto_contacto: 'Sin contacto'
         });
       });
 
@@ -322,12 +334,28 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
 
   // Exportar nómina actual a CSV (compatible con Excel)
   const handleExportCSV = () => {
-    const headers = ['Identificacion', 'Nombre Nino/a', 'Edad', 'Sexo', 'Adulto Responsable', 'RUT Adulto', 'Contacto', 'Lugar / JJVV', 'Estado'];
+    const headers = [
+      'Identificacion',
+      'Nombre Nino/a',
+      'Edad',
+      'Rango Edad',
+      'Sexo',
+      'Regalo Asignado',
+      'Precio Juguete ($)',
+      'Adulto Responsable',
+      'RUT Adulto',
+      'Contacto',
+      'Lugar / JJVV',
+      'Estado'
+    ];
     const rows = filtered.map(b => [
       b.identificador || b.rut || '',
       b.nombre || '',
       b.edad ?? '',
-      b.sexo || '',
+      b.rango_edad ? `${b.rango_edad} años` : '',
+      b.sexo === 'F' ? 'Femenino' : 'Masculino',
+      b.regalo_nombre || 'Sin regalo asignado',
+      b.regalo_precio ?? 0,
       b.adulto_nombre || '',
       b.adulto_rut || '',
       b.adulto_contacto || '',
@@ -344,6 +372,118 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
     const link = document.createElement('a');
     link.href = url;
     link.setAttribute('download', `nomina_beneficiarios_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  // Exportar Excel (.xls) detallando el resumen de gastos aproximados y los regalos por cada niño según su sexo y edad
+  const handleExportRegalosExcel = () => {
+    const escapeHtml = (str) =>
+      String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    const summaryData = getResumenGastos();
+
+    const resumenRowsHtml = summaryData.categorias.map(cat => `
+      <tr>
+        <td>${escapeHtml(cat.label)}</td>
+        <td><strong>${escapeHtml(cat.regalo_nombre)}</strong></td>
+        <td style="text-align:right;">$${Number(cat.precio_unitario).toLocaleString('es-CL')}</td>
+        <td style="text-align:center;">${cat.cantidad}</td>
+        <td style="text-align:right; font-weight:bold;">$${Number(cat.subtotal).toLocaleString('es-CL')}</td>
+      </tr>
+    `).join('');
+
+    const rowsHtml = filtered.map(b => {
+      const jName = typeof b.junta_vecinal === 'object' ? (b.junta_vecinal?.nombre || '') : (b.junta_vecinal || '');
+      const sexoLabel = b.sexo === 'F' ? 'Femenino (F)' : 'Masculino (M)';
+      const precioNum = Number(b.regalo_precio) || 0;
+      return `
+        <tr>
+          <td>${escapeHtml(b.identificador || b.rut)}</td>
+          <td>${escapeHtml(b.nombre)}</td>
+          <td style="text-align:center;">${escapeHtml(b.edad)}</td>
+          <td style="text-align:center;">${escapeHtml(b.rango_edad ? `${b.rango_edad} años` : '-')}</td>
+          <td style="text-align:center;">${escapeHtml(sexoLabel)}</td>
+          <td><strong>${escapeHtml(b.regalo_nombre || 'Sin regalo asignado')}</strong></td>
+          <td style="text-align:right;">$${precioNum.toLocaleString('es-CL')}</td>
+          <td>${escapeHtml(b.adulto_nombre)}</td>
+          <td>${escapeHtml(jName)}</td>
+          <td style="text-align:center;">${escapeHtml(b.estado_inscripcion || 'REGISTRADO')}</td>
+        </tr>
+      `;
+    }).join('');
+
+    const excelHtml = `
+      <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+      <head>
+        <meta charset="UTF-8" />
+        <!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Regalos y Gastos</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->
+      </head>
+      <body>
+        <h3>RESUMEN DE GASTOS APROXIMADOS SEGÚN NIÑOS REGISTRADOS</h3>
+        <table border="1" style="border-collapse:collapse; font-family:Segoe UI, Arial, sans-serif; font-size:12px; margin-bottom:24px;">
+          <thead>
+            <tr style="background-color:#991b1b; color:#ffffff; font-weight:bold;">
+              <th>Tramo de Edad y Sexo</th>
+              <th>Regalo / Juguete Asignado</th>
+              <th>Precio Unitario ($)</th>
+              <th>Niños Registrados</th>
+              <th>Gasto Subtotal Aproximado ($)</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${resumenRowsHtml}
+          </tbody>
+          <tfoot>
+            <tr style="background-color:#f3f4f6; font-weight:bold;">
+              <td colspan="3" style="text-align:right;">GASTO TOTAL APROXIMADO:</td>
+              <td style="text-align:center;">${summaryData.totalNinos}</td>
+              <td style="text-align:right;">$${Number(summaryData.totalGasto).toLocaleString('es-CL')}</td>
+            </tr>
+          </tfoot>
+        </table>
+
+        <h3>DETALLE DE REGALOS POR CADA NIÑO/A</h3>
+        <table border="1" style="border-collapse:collapse; font-family:Segoe UI, Arial, sans-serif; font-size:12px;">
+          <thead>
+            <tr style="background-color:#1f2937; color:#ffffff; font-weight:bold;">
+              <th>Identificación (RUT / IPE)</th>
+              <th>Nombre Niño/a</th>
+              <th>Edad</th>
+              <th>Tramo Edad</th>
+              <th>Sexo</th>
+              <th>Regalo Asignado (según Edad y Sexo)</th>
+              <th>Precio Juguete ($)</th>
+              <th>Adulto Responsable</th>
+              <th>Junta Vecinal / Lugar</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+          </tbody>
+          <tfoot>
+            <tr style="background-color:#f3f4f6; font-weight:bold;">
+              <td colspan="6" style="text-align:right;">TOTAL PRESUPUESTO REGALOS (${summaryData.totalNinos} niños/as):</td>
+              <td style="text-align:right;">$${Number(summaryData.totalGasto).toLocaleString('es-CL')}</td>
+              <td colspan="3"></td>
+            </tr>
+          </tfoot>
+        </table>
+      </body>
+      </html>
+    `;
+
+    const blob = new Blob(['\uFEFF', excelHtml], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `regalos_y_gastos_${new Date().toISOString().slice(0, 10)}.xls`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -423,6 +563,53 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
 
   const groupedAdults = filterAdultsOnly ? getGroupedAdults() : [];
 
+  // Calcular resumen de gastos aproximados por categoría de edad y sexo según los niños filtrados
+  const getResumenGastos = () => {
+    const tramos = [
+      { rango_edad: '0-3', sexo: 'M', label: '0 a 3 años - Masculino (M)' },
+      { rango_edad: '0-3', sexo: 'F', label: '0 a 3 años - Femenino (F)' },
+      { rango_edad: '4-7', sexo: 'M', label: '4 a 7 años - Masculino (M)' },
+      { rango_edad: '4-7', sexo: 'F', label: '4 a 7 años - Femenino (F)' },
+      { rango_edad: '8-10', sexo: 'M', label: '8 a 10 años - Masculino (M)' },
+      { rango_edad: '8-10', sexo: 'F', label: '8 a 10 años - Femenino (F)' }
+    ];
+
+    let totalGasto = 0;
+    const categorias = tramos.map(tr => {
+      const ninosEnTramo = filtered.filter(
+        b => b.rango_edad === tr.rango_edad && String(b.sexo || '').toUpperCase() === tr.sexo
+      );
+      const regaloConfig = tiposRegaloList.find(
+        r => r.rango_edad === tr.rango_edad && r.sexo_dirigido === tr.sexo
+      );
+      const regaloNombre = ninosEnTramo[0]?.regalo_nombre && ninosEnTramo[0]?.regalo_nombre !== 'Sin regalo asignado'
+        ? ninosEnTramo[0].regalo_nombre
+        : (regaloConfig?.nombre || 'Sin regalo configurado');
+      const precioUnitario = ninosEnTramo[0]?.regalo_precio
+        ? Number(ninosEnTramo[0].regalo_precio)
+        : (Number(regaloConfig?.precio) || 0);
+      const cantidad = ninosEnTramo.length;
+      const subtotal = ninosEnTramo.reduce((sum, b) => sum + (Number(b.regalo_precio) || precioUnitario), 0);
+      totalGasto += subtotal;
+
+      return {
+        ...tr,
+        regalo_nombre: regaloNombre,
+        precio_unitario: precioUnitario,
+        cantidad,
+        subtotal
+      };
+    });
+
+    return {
+      categorias,
+      totalNinos: filtered.length,
+      totalGasto
+    };
+  };
+
+  const resumenGastos = !filterAdultsOnly ? getResumenGastos() : null;
+
   return (
     <div className="card shadow-sm border-0 rounded-4 glass">
       <div className="card-header bg-dark text-white p-3 rounded-top-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -436,15 +623,24 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
             </small>
           )}
         </div>
-        <div className="d-flex align-items-center gap-2">
+        <div className="d-flex flex-wrap align-items-center gap-2">
           {isAdminOrSuperAdmin && filtered.length > 0 && (
-            <button
-              className="btn btn-success btn-sm rounded-pill fw-semibold"
-              onClick={handleExportCSV}
-              title="Descargar nómina en CSV para Excel"
-            >
-              Descargar CSV
-            </button>
+            <>
+              <button
+                className="btn btn-warning btn-sm rounded-pill fw-semibold text-dark"
+                onClick={handleExportRegalosExcel}
+                title="Exportar Excel con el resumen de gastos y el regalo asignado a cada niño/a según su edad y sexo"
+              >
+                Exportar Excel (Regalos)
+              </button>
+              <button
+                className="btn btn-success btn-sm rounded-pill fw-semibold"
+                onClick={handleExportCSV}
+                title="Descargar nómina en CSV"
+              >
+                Descargar CSV
+              </button>
+            </>
           )}
           <button
             className="btn btn-outline-light btn-sm rounded-pill"
@@ -481,7 +677,7 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
               className="btn btn-sm btn-primary rounded-pill px-3 fw-bold shadow-sm d-flex align-items-center gap-1"
               onClick={() => setShowSectorModal(true)}
             >
-              <span>🔍</span> Seleccionar Sector / Junta Vecinal
+              Seleccionar Sector / Junta Vecinal
             </button>
           </div>
         )}
@@ -622,7 +818,17 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
                         )}
                       </td>
                       <td>
-                        {item.edad} años ({item.sexo === 'F' ? 'Femenino' : 'Masculino'})
+                        <div>{item.edad} años ({item.sexo === 'F' ? 'Femenino' : 'Masculino'})</div>
+                        {item.regalo_nombre && (
+                          <div className="small text-secondary">
+                            {item.regalo_nombre}{' '}
+                            {item.regalo_precio > 0 && (
+                              <span className="fw-semibold text-success">
+                                (${Number(item.regalo_precio).toLocaleString('es-CL')})
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </td>
                       <td>
                         <div className="fw-medium">
@@ -644,7 +850,7 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
                             <span className="badge bg-success">CONFIRMADA</span>
                           )}
                           {item.estado_inscripcion === 'ENTREGADA' && (
-                            <span className="badge bg-primary">ENTREGADA ✓</span>
+                            <span className="badge bg-primary">ENTREGADA</span>
                           )}
                           {!item.estado_inscripcion && (
                             <span className="badge bg-light text-dark border">REGISTRADO</span>
@@ -800,7 +1006,7 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
             <div className="modal-content rounded-4 border-0 shadow-lg overflow-hidden">
               <div className="modal-header bg-dark text-white p-3 px-4">
                 <h5 className="modal-title fw-bold mb-0 d-flex align-items-center gap-2">
-                  <span>🏢</span> Filtrar por Sector / Junta Vecinal
+                  Filtrar por Sector / Junta Vecinal
                 </h5>
                 <button
                   type="button"
@@ -825,7 +1031,6 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
                     }}
                   >
                     <div className="d-flex align-items-center gap-2">
-                      <span className="fs-5">🌐</span>
                       <span className="fs-6">Ver todos los sectores (Nómina General)</span>
                     </div>
                     {selectedSector === 'ALL' && (
@@ -850,7 +1055,6 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
                         }}
                       >
                         <div className="d-flex align-items-center gap-2">
-                          <span className="fs-5">📍</span>
                           <span className="fs-6">{jName}</span>
                         </div>
                         {isSelected && (
@@ -988,7 +1192,6 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
                       >
                         <div className="d-flex align-items-center justify-content-between mb-2">
                           <span className="badge bg-primary px-3 py-2">Opción 1</span>
-                          <span className="fs-3">🪪</span>
                         </div>
                         <h5 className="fw-bold text-dark mb-1">Retiro Normal</h5>
                         <p className="text-secondary small mb-0">
@@ -1006,7 +1209,6 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
                       >
                         <div className="d-flex align-items-center justify-content-between mb-2">
                           <span className="badge bg-warning text-dark px-3 py-2">Opción 2</span>
-                          <span className="fs-3">🤝</span>
                         </div>
                         <h5 className="fw-bold text-dark mb-1">Retiro Subsidiario</h5>
                         <p className="text-secondary small mb-0">
@@ -1049,8 +1251,8 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
                         onScanSuccess={handleEntregaQRScan}
                         title={
                           entregaForm.recibio_encargado
-                            ? '📷 Escaneo QR de Cédula (Retiro Subsidiario)'
-                            : '📷 Escaneo QR de Cédula (Adulto Responsable)'
+                            ? 'Escaneo QR de Cédula (Retiro Subsidiario)'
+                            : 'Escaneo QR de Cédula (Adulto Responsable)'
                         }
                         subtitle={
                           entregaForm.recibio_encargado

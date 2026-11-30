@@ -4,7 +4,7 @@ import { parseChileanCedulaQR } from '../utils/rutIpeUtils';
 
 export default function QRScannerAdulto({
   onScanSuccess,
-  title = '📷 Escaneo Obligatorio de Carnet (Adulto Responsable)',
+  title = 'Escaneo Obligatorio de Carnet (Adulto Responsable)',
   subtitle = 'La validación de identidad requiere obligatoriamente escanear el código QR cuadrado que se encuentra al reverso del carnet.'
 }) {
   const [cameraActive, setCameraActive] = useState(false);
@@ -232,7 +232,6 @@ export default function QRScannerAdulto({
             {/* Explicación visual */}
             <div className="alert alert-light border rounded-3 p-3 mb-3 d-flex align-items-center justify-content-between">
               <div className="d-flex align-items-center">
-                <div className="me-3 fs-2 text-danger">🪪</div>
                 <div>
                   <strong className="d-block text-dark small">Ubica el reverso de la cédula de identidad</strong>
                   <span className="text-muted small">
@@ -256,7 +255,7 @@ export default function QRScannerAdulto({
                   className={`nav-link py-1 rounded-pill fw-bold small ${scanningMode === 'camera' ? 'active bg-danger text-white' : 'text-secondary'}`}
                   onClick={() => setScanningMode('camera')}
                 >
-                  📷 Cámara en Vivo
+                  Cámara en Vivo
                 </button>
               </li>
               <li className="nav-item">
@@ -268,7 +267,7 @@ export default function QRScannerAdulto({
                     setScanningMode('upload');
                   }}
                 >
-                  📁 Subir Foto del Carnet
+                  Subir Foto del Carnet
                 </button>
               </li>
             </ul>
@@ -318,7 +317,6 @@ export default function QRScannerAdulto({
 
             {scanningMode === 'upload' && (
               <div className="p-4 border-2 border-dashed rounded-4 text-center mb-3 bg-light">
-                <div className="fs-1 text-secondary mb-2">📸</div>
                 <h6 className="fw-bold mb-1">Selecciona una fotografía del QR del carnet</h6>
                 <p className="text-muted small mb-3">Soporta formatos JPG, PNG y WEBP</p>
                 <input

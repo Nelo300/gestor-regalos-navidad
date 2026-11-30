@@ -75,7 +75,7 @@ export default function CustomNavbar() {
               className="btn btn-outline-light rounded-pill px-2 py-1 btn-sm fw-semibold"
               title={darkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
             >
-              {darkMode ? '☀️ Claro' : '🌙 Oscuro'}
+              {darkMode ? 'Modo Claro' : 'Modo Oscuro'}
             </button>
             {session ? (
               <>
@@ -105,7 +105,7 @@ export default function CustomNavbar() {
                 className="btn btn-outline-light rounded-pill px-3 py-1 me-3 btn-sm fw-semibold"
                 title={darkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
               >
-                {darkMode ? '☀️ Modo Claro' : '🌙 Modo Oscuro'}
+                {darkMode ? 'Modo Claro' : 'Modo Oscuro'}
               </button>
 
               {session ? (

@@ -133,7 +133,7 @@ export default function GestionJJVV() {
             </form>
 
             <div className="alert alert-light border rounded-3 mt-4 small text-muted">
-              ℹ️ Este apartado está destinado exclusivamente a la administración de juntas vecinales y sectores territoriales.
+              Este apartado está destinado exclusivamente a la administración de juntas vecinales y sectores territoriales.
             </div>
           </div>
 
@@ -157,7 +157,7 @@ export default function GestionJJVV() {
                     <div className="d-flex justify-content-between align-items-center">
                       <div>
                         <h6 className="fw-bold mb-1 text-danger">{j.nombre}</h6>
-                        <div className="small text-muted">📍 Territorio: {j.territorio || 'Sin especificar'}</div>
+                        <div className="small text-muted">Territorio: {j.territorio || 'Sin especificar'}</div>
                       </div>
                       <span className="badge bg-success px-3 py-2">Activa</span>
                     </div>

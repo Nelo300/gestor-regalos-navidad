@@ -141,6 +141,26 @@ export default function GestionEncargados() {
     }
   };
 
+  const handleChangeLugarEncargado = async (perfilId, nuevoLugarId) => {
+    setStatus({ type: '', text: '' });
+    try {
+      const { error } = await supabase
+        .from('perfil_usuario')
+        .update({ lugar_inscripcion: Number(nuevoLugarId) })
+        .eq('id', Number(perfilId));
+
+      if (error) {
+        setStatus({ type: 'danger', text: error.code === '42501' ? 'No tienes permisos.' : error.message });
+        return;
+      }
+
+      await fetchData();
+      setStatus({ type: 'success', text: 'Lugar asignado al encargado actualizado correctamente.' });
+    } catch (err) {
+      setStatus({ type: 'danger', text: 'No se pudo actualizar el lugar del encargado.' });
+    }
+  };
+
   const handleTogglePrimerIngreso = (id) => {
     setEncargados(prev => prev.map(enc => {
       if (enc.id === id) {
@@ -176,7 +196,6 @@ export default function GestionEncargados() {
       <div className="card-body p-4">
         {/* Banner informativo para el usuario */}
         <div className="alert alert-light border rounded-3 p-3 mb-4 d-flex align-items-center">
-          <div className="fs-3 me-3 text-danger">ℹ️</div>
           <div className="small text-secondary">
             Los encargados registrados recibirán una clave provisoria asignada. Al iniciar sesión por primera vez, el sistema les solicitará de manera obligatoria establecer su contraseña definitiva personal.
           </div>
@@ -345,9 +364,17 @@ export default function GestionEncargados() {
                           {enc.telefono && <small className="text-secondary">{enc.telefono}</small>}
                         </td>
                         <td>
-                          <span className="badge bg-light text-dark border">
-                            {enc.junta_vecinal || 'Junta Vecinal'}
-                          </span>
+                          <select
+                            className="form-select form-select-sm fw-semibold"
+                            value={enc.junta_vecinal_id}
+                            onChange={e => handleChangeLugarEncargado(enc.id, e.target.value)}
+                          >
+                            {juntas.map(j => (
+                              <option key={j.id} value={j.id}>
+                                {j.nombre}
+                              </option>
+                            ))}
+                          </select>
                         </td>
                         <td>
                           {enc.primer_ingreso ? (
@@ -355,11 +382,11 @@ export default function GestionEncargados() {
                               className="badge bg-warning text-dark py-1 px-2"
                               title="El usuario aún no define su clave personal definitiva"
                             >
-                              ⏳ Clave Provisoria Pendiente
+                              Clave Provisoria Pendiente
                             </span>
                           ) : (
                             <span className="badge bg-success py-1 px-2">
-                              ✓ Cuenta Activa
+                              Cuenta Activa
                             </span>
                           )}
                         </td>

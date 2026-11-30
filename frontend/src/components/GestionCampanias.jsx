@@ -365,7 +365,7 @@ export default function GestionCampanias() {
                             className="btn btn-sm btn-outline-dark rounded-pill fw-semibold"
                             onClick={() => handleOpenRegalos(c)}
                           >
-                            🎁 Tipos de Regalo (6)
+                            Tipos de Regalo (6)
                           </button>
 
                           {c.estado === 'INSCRIPCIONES' && (
@@ -398,7 +398,7 @@ export default function GestionCampanias() {
                                 className="btn btn-sm btn-success rounded-pill fw-semibold"
                                 onClick={() => handleCambiarEstado(c, 'COMPLETADA')}
                               >
-                                Finalizar Campaña ✓
+                                Finalizar Campaña
                               </button>
                               <button
                                 type="button"

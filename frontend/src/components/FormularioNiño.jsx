@@ -1,13 +1,17 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabaseClient';
-import { FunctionsFetchError, FunctionsHttpError, FunctionsRelayError } from '@supabase/supabase-js';
+import { useAuth } from '../context/AuthContext';
 import QRScannerAdulto from './QRScannerAdulto';
 import { validateRut, formatRut, validateIpe, formatIpe, getExpectedDv } from '../utils/rutIpeUtils';
 
 export default function FormularioNiño({ onViewList }) {
+  const { profile } = useAuth();
+  const isAdminOrSuperAdmin = profile?.rol === 'admin' || profile?.rol === 'superadmin';
+
   const [step, setStep] = useState(1);
   const [tipoIdentificacion, setTipoIdentificacion] = useState('RUT'); // 'RUT' | 'IPE'
   const [qrScannedData, setQrScannedData] = useState(null);
+  const [lugaresList, setLugaresList] = useState([]);
 
   const [formData, setFormData] = useState({
     // Datos Niño/a
@@ -16,6 +20,7 @@ export default function FormularioNiño({ onViewList }) {
     nombre: '',
     edad: '',
     sexo: 'M',
+    lugar_inscripcion_id: '',
     // Datos Adulto Responsable (SOLO VÍA QR OBLIGATORIO)
     adulto_rut: '',
     adulto_nombre: '',
@@ -25,6 +30,24 @@ export default function FormularioNiño({ onViewList }) {
     justificacion: ''
   });
   const [requiresJustification, setRequiresJustification] = useState(false);
+
+  useEffect(() => {
+    if (isAdminOrSuperAdmin) {
+      supabase
+        .from('lugar_inscripcion')
+        .select('*')
+        .order('id', { ascending: true })
+        .then(({ data, error }) => {
+          if (!error && data && data.length > 0) {
+            setLugaresList(data);
+            setFormData(prev => ({
+              ...prev,
+              lugar_inscripcion_id: prev.lugar_inscripcion_id || String(profile?.lugar_inscripcion_id || data[0].id)
+            }));
+          }
+        });
+    }
+  }, [isAdminOrSuperAdmin, profile?.lugar_inscripcion_id]);
 
   const [status, setStatus] = useState({
     loading: false,
@@ -59,6 +82,7 @@ export default function FormularioNiño({ onViewList }) {
       nombre: '',
       edad: '',
       sexo: 'M',
+      lugar_inscripcion_id: lugaresList.length > 0 ? String(profile?.lugar_inscripcion_id || lugaresList[0].id) : '',
       adulto_rut: '',
       adulto_nombre: '',
       adulto_contacto: '',
@@ -270,6 +294,9 @@ export default function FormularioNiño({ onViewList }) {
           nombre: adultoNombre,
           contacto: adultoContacto
         },
+        ...(isAdminOrSuperAdmin && formData.lugar_inscripcion_id
+          ? { lugar_inscripcion_id: String(formData.lugar_inscripcion_id) }
+          : {}),
         ...(formData.justificacion?.trim() ? { justificacion: formData.justificacion.trim() } : {})
       };
 
@@ -403,20 +430,20 @@ export default function FormularioNiño({ onViewList }) {
                       className={`btn fw-bold py-2 ${tipoIdentificacion === 'RUT' ? 'btn-danger' : 'btn-outline-secondary bg-white'}`}
                       onClick={() => handleTipoIdentificacionChange('RUT')}
                     >
-                      🇨🇱 RUT Nacional Chileno
+                      RUT Nacional Chileno
                     </button>
                     <button
                       type="button"
                       className={`btn fw-bold py-2 ${tipoIdentificacion === 'IPE' ? 'btn-danger' : 'btn-outline-secondary bg-white'}`}
                       onClick={() => handleTipoIdentificacionChange('IPE')}
                     >
-                      🎓 IPE (Identificador Provisorio Escolar)
+                      IPE (Identificador Provisorio Escolar)
                     </button>
                   </div>
 
                   {tipoIdentificacion === 'IPE' && (
                     <div className="mt-3 p-2 bg-white rounded-3 border border-warning small text-secondary">
-                      ℹ️ <strong>¿Qué es el IPE?</strong> Es el número provisorio otorgado por el Ministerio de Educación (MINEDUC) a niños extranjeros o en trámite de regularización que aún no cuentan con RUT definitivo.
+                      <strong>¿Qué es el IPE?</strong> Es el número provisorio otorgado por el Ministerio de Educación (MINEDUC) a niños extranjeros o en trámite de regularización que aún no cuentan con RUT definitivo.
                     </div>
                   )}
                 </div>
@@ -489,6 +516,30 @@ export default function FormularioNiño({ onViewList }) {
                       <option value="F">Femenino (F)</option>
                     </select>
                   </div>
+
+                  {isAdminOrSuperAdmin && (
+                    <div className="col-12 mt-3">
+                      <label className="form-label fw-bold text-dark small">
+                        Municipalidad / Junta Vecinal del Beneficiario *
+                      </label>
+                      <select
+                        className="form-select bg-light fw-semibold"
+                        name="lugar_inscripcion_id"
+                        value={formData.lugar_inscripcion_id}
+                        onChange={handleChange}
+                        required
+                      >
+                        {lugaresList.map(lugar => (
+                          <option key={lugar.id} value={lugar.id}>
+                            {lugar.nombre} {lugar.territorio ? `(${lugar.territorio})` : ''}
+                          </option>
+                        ))}
+                      </select>
+                      <div className="form-text small text-muted">
+                        Selecciona la Municipalidad o Junta Vecinal a la que quedará asociado el beneficiario.
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div className="d-flex justify-content-end border-top pt-3">
@@ -523,6 +574,11 @@ export default function FormularioNiño({ onViewList }) {
                     <strong className="fs-6">{formData.nombre || 'Sin nombre'}</strong>{' '}
                     <span className="badge bg-secondary ms-2">{tipoIdentificacion}: {formData.identificador}</span>{' '}
                     <span className="badge bg-light text-dark border ms-1">{formData.edad || '0'} años ({formData.sexo})</span>
+                    {isAdminOrSuperAdmin && formData.lugar_inscripcion_id && (
+                      <span className="badge bg-dark ms-1">
+                        {lugaresList.find(l => String(l.id) === String(formData.lugar_inscripcion_id))?.nombre || 'Lugar asignado'}
+                      </span>
+                    )}
                   </div>
                   <button
                     type="button"
@@ -535,7 +591,6 @@ export default function FormularioNiño({ onViewList }) {
 
                 {/* Banner de requisito de QR */}
                 <div className="alert alert-danger bg-danger bg-opacity-10 border-danger border-opacity-25 rounded-4 p-3 mb-4 d-flex align-items-center">
-                  <div className="fs-2 me-3 text-danger">🪪</div>
                   <div className="small">
                     <strong className="text-danger d-block">Escaneo QR Requerido para el Adulto Responsable</strong>
                     Para validar fehacientemente la identidad del tutor y evitar duplicidades o inscripciones no autorizadas, la inscripción del adulto responsable debe realizarse <strong>exclusivamente escaneando el código QR</strong> de su cédula de identidad.
@@ -553,7 +608,6 @@ export default function FormularioNiño({ onViewList }) {
                     <div className="mt-4 p-4 bg-light rounded-4 border border-success shadow-sm">
                       <div className="d-flex align-items-center justify-content-between mb-3 text-success">
                         <div className="d-flex align-items-center">
-                          <span className="fs-3 me-2">✓</span>
                           <div>
                             <strong className="fs-6 d-block">Cédula del Adulto Verificada vía QR</strong>
                             <span className="badge bg-success">RUT: {formData.adulto_rut}</span>
@@ -568,7 +622,7 @@ export default function FormularioNiño({ onViewList }) {
                           onClick={handleResetAdultoScan}
                           title="Escanear otra cédula de identidad"
                         >
-                          🔄 Escanear otro carnet
+                          Escanear otro carnet
                         </button>
                       </div>
 
