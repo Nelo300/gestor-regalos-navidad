@@ -1057,8 +1057,6 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
                             ? 'Escanea el código QR del reverso de la cédula de quien realiza el retiro subsidiario.'
                             : `Escanea el código QR del reverso de la cédula de ${entregaModalItem.adulto_nombre} (${entregaModalItem.adulto_rut}).`
                         }
-                        demoRut={entregaForm.recibio_encargado ? '12345678-5' : entregaModalItem.adulto_rut}
-                        demoNombre={entregaForm.recibio_encargado ? (profile?.nombre || 'Encargado JJVV') : entregaModalItem.adulto_nombre}
                       />
                     </div>
 

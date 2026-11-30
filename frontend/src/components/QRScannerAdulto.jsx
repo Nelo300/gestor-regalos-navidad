@@ -5,9 +5,7 @@ import { parseChileanCedulaQR } from '../utils/rutIpeUtils';
 export default function QRScannerAdulto({
   onScanSuccess,
   title = '📷 Escaneo Obligatorio de Carnet (Adulto Responsable)',
-  subtitle = 'La validación de identidad requiere obligatoriamente escanear el código QR cuadrado que se encuentra al reverso del carnet.',
-  demoRut = '15678901-2',
-  demoNombre = 'María Josefa Pérez Silva'
+  subtitle = 'La validación de identidad requiere obligatoriamente escanear el código QR cuadrado que se encuentra al reverso del carnet.'
 }) {
   const [cameraActive, setCameraActive] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -58,7 +56,7 @@ export default function QRScannerAdulto({
     setErrorMsg('');
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        setErrorMsg('Tu navegador o dispositivo no soporta acceso a la cámara. Puedes usar la opción de subir imagen o simular escaneo.');
+        setErrorMsg('Tu navegador o dispositivo no soporta acceso a la cámara. Puedes usar la opción de subir foto del carnet.');
         return;
       }
 
@@ -76,7 +74,7 @@ export default function QRScannerAdulto({
       }
     } catch (err) {
       console.warn('Error accediendo a cámara:', err);
-      setErrorMsg('No se pudo acceder a la cámara (puede estar bloqueada o sin permisos). Usa la opción de subir foto o la prueba rápida.');
+      setErrorMsg('No se pudo acceder a la cámara (puede estar bloqueada o sin permisos). Usa la opción de subir foto del carnet.');
       setCameraActive(false);
     }
   };
@@ -147,18 +145,6 @@ export default function QRScannerAdulto({
       img.src = event.target.result;
     };
     reader.readAsDataURL(file);
-  };
-
-  // Simular escaneo de cédula de identidad chilena para pruebas rápidas
-  const handleDemoScan = () => {
-    const cleanDemoRut = (demoRut && demoRut !== 'Sin RUT')
-      ? demoRut.replace(/\./g, '')
-      : '15678901-2';
-    const cleanDemoNombre = (demoNombre && demoNombre !== 'Tutor Responsable' && demoNombre !== 'Sin Tutor Asignado')
-      ? demoNombre
-      : 'María Josefa Pérez Silva';
-    const sampleSidivUrl = `https://portal.sidiv.registrocivil.cl/docstatus?RUN=${cleanDemoRut}&type=CEDULA&serial=A38291047&name=${encodeURIComponent(cleanDemoNombre)}&phone=+56987654321`;
-    handleDetectedQR(sampleSidivUrl);
   };
 
   // Limpiar y resetear escáner para escanear otra vez
@@ -344,18 +330,6 @@ export default function QRScannerAdulto({
                 <canvas ref={canvasRef} style={{ display: 'none' }} />
               </div>
             )}
-
-            {/* Acceso Rápido de Prueba (Demo) */}
-            <div className="d-flex flex-wrap justify-content-between align-items-center pt-2 border-top">
-              <span className="small text-muted">¿No tienes un carnet a mano?</span>
-              <button
-                type="button"
-                className="btn btn-sm btn-outline-danger rounded-pill fw-bold px-3"
-                onClick={handleDemoScan}
-              >
-                ⚡ Simular Escaneo Carnet Adulto (Demo)
-              </button>
-            </div>
           </div>
         )}
       </div>
