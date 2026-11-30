@@ -2,7 +2,13 @@ import React, { useState, useEffect, useRef } from 'react';
 import jsQR from 'jsqr';
 import { parseChileanCedulaQR } from '../utils/rutIpeUtils';
 
-export default function QRScannerAdulto({ onScanSuccess }) {
+export default function QRScannerAdulto({
+  onScanSuccess,
+  title = '📷 Escaneo Obligatorio de Carnet (Adulto Responsable)',
+  subtitle = 'La validación de identidad requiere obligatoriamente escanear el código QR cuadrado que se encuentra al reverso del carnet.',
+  demoRut = '15678901-2',
+  demoNombre = 'María Josefa Pérez Silva'
+}) {
   const [cameraActive, setCameraActive] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [scannedResult, setScannedResult] = useState(null);
@@ -145,8 +151,13 @@ export default function QRScannerAdulto({ onScanSuccess }) {
 
   // Simular escaneo de cédula de identidad chilena para pruebas rápidas
   const handleDemoScan = () => {
-    // URL típica del Registro Civil chileno (SIDIV) presente al reverso de la cédula, incluyendo nombre y contacto
-    const sampleSidivUrl = 'https://portal.sidiv.registrocivil.cl/docstatus?RUN=15678901-2&type=CEDULA&serial=A38291047&name=María Josefa Pérez Silva&phone=+56987654321';
+    const cleanDemoRut = (demoRut && demoRut !== 'Sin RUT')
+      ? demoRut.replace(/\./g, '')
+      : '15678901-2';
+    const cleanDemoNombre = (demoNombre && demoNombre !== 'Tutor Responsable' && demoNombre !== 'Sin Tutor Asignado')
+      ? demoNombre
+      : 'María Josefa Pérez Silva';
+    const sampleSidivUrl = `https://portal.sidiv.registrocivil.cl/docstatus?RUN=${cleanDemoRut}&type=CEDULA&serial=A38291047&name=${encodeURIComponent(cleanDemoNombre)}&phone=+56987654321`;
     handleDetectedQR(sampleSidivUrl);
   };
 
@@ -172,7 +183,7 @@ export default function QRScannerAdulto({ onScanSuccess }) {
       {/* Banner informativo */}
       <div className="p-3 bg-danger bg-gradient text-white d-flex justify-content-between align-items-center">
         <div>
-          <span className="fw-bold">📷 Escaneo Obligatorio de Carnet (Adulto Responsable)</span>
+          <span className="fw-bold">{title}</span>
         </div>
         <span className="badge bg-white text-danger fw-bold small">
           QR Obligatorio
@@ -239,7 +250,7 @@ export default function QRScannerAdulto({ onScanSuccess }) {
                 <div>
                   <strong className="d-block text-dark small">Ubica el reverso de la cédula de identidad</strong>
                   <span className="text-muted small">
-                    La inscripción del adulto responsable requiere obligatoriamente escanear el código QR cuadrado que se encuentra al reverso del carnet.
+                    {subtitle}
                   </span>
                 </div>
               </div>

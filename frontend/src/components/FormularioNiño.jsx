@@ -332,11 +332,11 @@ export default function FormularioNiño({ onViewList }) {
   return (
     <div className="card shadow-sm border-0 rounded-4 glass">
       {/* Cabecera Principal */}
-      <div className="card-header bg-danger bg-gradient text-white p-3 rounded-top-4 d-flex justify-content-between align-items-center">
+      <div className="card-header bg-dark text-white p-3 rounded-top-4 d-flex justify-content-between align-items-center">
         <div>
           <h5 className="fw-bold mb-0 d-inline align-middle">Inscripción Oficial de Beneficiario</h5>
         </div>
-        <span className="badge bg-light text-danger fw-bold">Paso {step} de 2</span>
+        <span className="badge bg-danger fw-bold">Paso {step} de 2</span>
       </div>
 
       <div className="card-body p-4">

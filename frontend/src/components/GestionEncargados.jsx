@@ -168,9 +168,9 @@ export default function GestionEncargados() {
   return (
     <div className="card shadow-sm border-0 rounded-4 glass">
       {/* Cabecera */}
-      <div className="card-header bg-danger bg-gradient text-white p-3 rounded-top-4 d-flex justify-content-between align-items-center">
+      <div className="card-header bg-dark text-white p-3 rounded-top-4 d-flex justify-content-between align-items-center">
         <h5 className="fw-bold mb-0">Registro y Gestión de Encargados de Juntas Vecinales</h5>
-        <span className="badge bg-light text-danger fw-bold">Gestión de Personal</span>
+        <span className="badge bg-danger fw-bold">Gestión de Personal</span>
       </div>
 
       <div className="card-body p-4">

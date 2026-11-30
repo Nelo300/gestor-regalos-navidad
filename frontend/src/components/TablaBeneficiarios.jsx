@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabaseClient';
 import { useAuth } from '../context/AuthContext';
+import QRScannerAdulto from './QRScannerAdulto';
 
 export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurrentJJVV = false }) {
   const { profile } = useAuth();
@@ -21,7 +22,13 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
   const [rejectModalItem, setRejectModalItem] = useState(null);
   const [motivoRechazo, setMotivoRechazo] = useState('');
   const [entregaModalItem, setEntregaModalItem] = useState(null);
-  const [entregaForm, setEntregaForm] = useState({ recibio_encargado: false, observaciones: '' });
+  const [entregaStep, setEntregaStep] = useState(1); // 1: elegir tipo de retiro (Normal vs Subsidiario), 2: escanear QR y confirmar
+  const [entregaForm, setEntregaForm] = useState({
+    recibio_encargado: false,
+    observaciones: '',
+    qrScanned: null,
+    qrError: ''
+  });
   const [actionLoading, setActionLoading] = useState(false);
 
   useEffect(() => {
@@ -211,18 +218,70 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
     }
   };
 
+  // Seleccionar tipo de retiro (Paso 1 -> Paso 2)
+  const handleSelectTipoRetiro = (esSubsidiario) => {
+    setEntregaForm({
+      recibio_encargado: esSubsidiario,
+      observaciones: '',
+      qrScanned: null,
+      qrError: ''
+    });
+    setEntregaStep(2);
+  };
+
+  // Callback al escanear QR en el Paso 2 de Entrega
+  const handleEntregaQRScan = (parsedData) => {
+    if (!entregaModalItem) return;
+
+    const cleanScanned = (parsedData.rut || '').replace(/[^0-9kK]/g, '').toUpperCase();
+    const cleanExpected = (entregaModalItem.adulto_rut || '').replace(/[^0-9kK]/g, '').toUpperCase();
+
+    // Si es retiro normal y el adulto tiene un RUT válido registrado, verificar coincidencia
+    if (!entregaForm.recibio_encargado && cleanExpected && cleanExpected !== 'SINRUT') {
+      if (cleanScanned !== cleanExpected) {
+        setEntregaForm(prev => ({
+          ...prev,
+          qrScanned: null,
+          qrError: `El carnet escaneado (${parsedData.rut}) no coincide con el Adulto Responsable inscrito (${entregaModalItem.adulto_rut}). Si retira un tercero o encargado, vuelve atrás y elige "Retiro Subsidiario".`
+        }));
+        return;
+      }
+    }
+
+    setEntregaForm(prev => ({
+      ...prev,
+      qrScanned: parsedData,
+      qrError: ''
+    }));
+  };
+
   // Registrar entrega de regalo invocando RPC registrar_entrega
   const handleRegistrarEntrega = async (e) => {
     e.preventDefault();
     if (!entregaModalItem) return;
+
+    if (!entregaForm.qrScanned) {
+      setEntregaForm(prev => ({
+        ...prev,
+        qrError: 'Debes escanear obligatoriamente el código QR de la cédula de identidad antes de confirmar la entrega.'
+      }));
+      return;
+    }
+
     setActionLoading(true);
     setActionMsg({ type: '', text: '' });
 
     try {
+      const qrNote = `[QR Verificado RUT: ${entregaForm.qrScanned.rut}${entregaForm.qrScanned.serial ? ` Serie: ${entregaForm.qrScanned.serial}` : ''}]`;
+      const userObs = (entregaForm.observaciones || '').trim();
+      const finalObs = entregaForm.recibio_encargado
+        ? `${userObs} ${qrNote}`.trim()
+        : (userObs ? `${userObs} ${qrNote}` : qrNote);
+
       const payload = {
         id_inscripcion: String(entregaModalItem.inscripcion_id),
         recibio_encargado: Boolean(entregaForm.recibio_encargado),
-        ...(entregaForm.observaciones?.trim() ? { observaciones: entregaForm.observaciones.trim() } : {}),
+        observaciones: finalObs,
         ...(entregaModalItem.lugar_inscripcion_id ? { lugar_entrega_id: String(entregaModalItem.lugar_inscripcion_id) } : {})
       };
 
@@ -231,21 +290,31 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
       });
 
       if (error) {
-        setActionMsg({ type: 'danger', text: error.message || 'No se pudo registrar la entrega.' });
+        setEntregaForm(prev => ({
+          ...prev,
+          qrError: (error.code === '42501' || error.code === '28000') ? 'No tienes permisos.' : (error.message || 'No se pudo registrar la entrega.')
+        }));
         return;
       }
 
       if (data && data.ok === false) {
-        setActionMsg({ type: 'danger', text: data.mensaje || 'No se pudo registrar la entrega.' });
+        setEntregaForm(prev => ({
+          ...prev,
+          qrError: data.mensaje || 'No se pudo registrar la entrega.'
+        }));
         return;
       }
 
       setEntregaModalItem(null);
-      setEntregaForm({ recibio_encargado: false, observaciones: '' });
+      setEntregaStep(1);
+      setEntregaForm({ recibio_encargado: false, observaciones: '', qrScanned: null, qrError: '' });
       await fetchBeneficiarios();
       setActionMsg({ type: 'success', text: data?.mensaje || 'Entrega de regalo registrada correctamente.' });
     } catch (err) {
-      setActionMsg({ type: 'danger', text: err.message || 'Error al registrar la entrega.' });
+      setEntregaForm(prev => ({
+        ...prev,
+        qrError: err.message || 'Error al registrar la entrega.'
+      }));
     } finally {
       setActionLoading(false);
     }
@@ -615,7 +684,13 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
                               className="btn btn-sm btn-outline-primary py-0 px-2 ms-1"
                               onClick={() => {
                                 setEntregaModalItem(item);
-                                setEntregaForm({ recibio_encargado: false, observaciones: '' });
+                                setEntregaStep(1);
+                                setEntregaForm({
+                                  recibio_encargado: false,
+                                  observaciones: '',
+                                  qrScanned: null,
+                                  qrError: ''
+                                });
                               }}
                               title="Registrar entrega de juguete"
                             >
@@ -855,76 +930,179 @@ export default function TablaBeneficiarios({ filterAdultsOnly = false, onlyCurre
         </div>
       )}
 
-      {/* Modal para registrar entrega de regalo */}
+      {/* Modal para registrar entrega de regalo (Paso 1: Tipo de Retiro -> Paso 2: Escaneo QR) */}
       {entregaModalItem && (
         <div
           className="modal fade show d-block"
           tabIndex="-1"
-          style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)', zIndex: 1055 }}
+          style={{ backgroundColor: 'rgba(0, 0, 0, 0.55)', zIndex: 1055 }}
           onClick={() => setEntregaModalItem(null)}
         >
-          <div className="modal-dialog modal-dialog-centered" onClick={e => e.stopPropagation()}>
-            <div className="modal-content border-0 shadow rounded-3">
-              <div className="modal-header bg-primary text-white">
-                <h5 className="modal-title fw-bold mb-0">Registrar Entrega de Regalo</h5>
+          <div className="modal-dialog modal-dialog-centered modal-lg" onClick={e => e.stopPropagation()}>
+            <div className="modal-content border-0 shadow rounded-4 overflow-hidden">
+              <div className="modal-header bg-dark text-white px-4 py-3">
+                <div>
+                  <h5 className="modal-title fw-bold mb-0">Entrega de Regalo — Paso {entregaStep} de 2</h5>
+                  <small className="text-white-50">
+                    Beneficiario/a: {entregaModalItem.nombre} ({entregaModalItem.identificador || entregaModalItem.rut})
+                  </small>
+                </div>
                 <button
                   type="button"
                   className="btn-close btn-close-white"
                   onClick={() => setEntregaModalItem(null)}
                 />
               </div>
-              <form onSubmit={handleRegistrarEntrega}>
+
+              {entregaStep === 1 ? (
+                /* PASO 1: SELECCIONAR ENTRE RETIRO NORMAL O RETIRO SUBSIDIARIO */
                 <div className="modal-body p-4">
-                  <div className="p-3 bg-light rounded-3 border mb-3 small">
-                    <div><strong>Beneficiario/a:</strong> {entregaModalItem.nombre} ({entregaModalItem.identificador || entregaModalItem.rut})</div>
-                    <div><strong>Adulto Responsable:</strong> {entregaModalItem.adulto_nombre} ({entregaModalItem.adulto_rut})</div>
-                    <div><strong>Lugar / Sector:</strong> {entregaModalItem.junta_vecinal}</div>
+                  <div className="p-3 bg-light rounded-3 border mb-4 small">
+                    <div className="row g-2">
+                      <div className="col-md-4">
+                        <span className="text-muted d-block">Niño/a Inscrito/a:</span>
+                        <strong className="text-dark">{entregaModalItem.nombre}</strong>
+                      </div>
+                      <div className="col-md-4">
+                        <span className="text-muted d-block">Adulto Responsable:</span>
+                        <strong className="text-dark">{entregaModalItem.adulto_nombre}</strong> ({entregaModalItem.adulto_rut})
+                      </div>
+                      <div className="col-md-4">
+                        <span className="text-muted d-block">Lugar / JJVV:</span>
+                        <strong className="text-dark">{entregaModalItem.junta_vecinal}</strong>
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="form-check mb-3">
-                    <input
-                      className="form-check-input"
-                      type="checkbox"
-                      id="chkRecibioEncargado"
-                      checked={entregaForm.recibio_encargado}
-                      onChange={e => setEntregaForm(prev => ({ ...prev, recibio_encargado: e.target.checked }))}
-                    />
-                    <label className="form-check-label fw-semibold small text-dark" htmlFor="chkRecibioEncargado">
-                      Recibió el encargado en representación del tutor
-                    </label>
+                  <h6 className="fw-bold text-dark text-center mb-3">
+                    Selecciona la modalidad de retiro antes de escanear la cédula:
+                  </h6>
+
+                  <div className="row g-3">
+                    <div className="col-md-6">
+                      <button
+                        type="button"
+                        className="card h-100 w-100 text-start p-4 border-2 border-primary shadow-sm rounded-4 bg-white"
+                        style={{ cursor: 'pointer', transition: 'transform 0.2s' }}
+                        onClick={() => handleSelectTipoRetiro(false)}
+                      >
+                        <div className="d-flex align-items-center justify-content-between mb-2">
+                          <span className="badge bg-primary px-3 py-2">Opción 1</span>
+                          <span className="fs-3">🪪</span>
+                        </div>
+                        <h5 className="fw-bold text-dark mb-1">Retiro Normal</h5>
+                        <p className="text-secondary small mb-0">
+                          Retira directamente el <strong>Adulto Responsable</strong> inscrito ({entregaModalItem.adulto_nombre}) presentando su cédula de identidad para escaneo QR.
+                        </p>
+                      </button>
+                    </div>
+
+                    <div className="col-md-6">
+                      <button
+                        type="button"
+                        className="card h-100 w-100 text-start p-4 border-2 border-warning shadow-sm rounded-4 bg-white"
+                        style={{ cursor: 'pointer', transition: 'transform 0.2s' }}
+                        onClick={() => handleSelectTipoRetiro(true)}
+                      >
+                        <div className="d-flex align-items-center justify-content-between mb-2">
+                          <span className="badge bg-warning text-dark px-3 py-2">Opción 2</span>
+                          <span className="fs-3">🤝</span>
+                        </div>
+                        <h5 className="fw-bold text-dark mb-1">Retiro Subsidiario</h5>
+                        <p className="text-secondary small mb-0">
+                          Retira el <strong>Encargado o Representante Subsidiario</strong> en nombre del tutor, escaneando su cédula de identidad y registrando el motivo.
+                        </p>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                /* PASO 2: ESCANEAR QR Y CONFIRMAR ENTREGA */
+                <form onSubmit={handleRegistrarEntrega}>
+                  <div className="modal-body p-4">
+                    <div className="d-flex flex-wrap justify-content-between align-items-center p-3 bg-light rounded-3 border mb-3">
+                      <div>
+                        <span className="text-muted small d-block">Modalidad seleccionada:</span>
+                        {entregaForm.recibio_encargado ? (
+                          <span className="badge bg-warning text-dark fs-6">Retiro Subsidiario (Encargado / Tercero)</span>
+                        ) : (
+                          <span className="badge bg-primary fs-6">Retiro Normal (Adulto Responsable: {entregaModalItem.adulto_rut})</span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-secondary rounded-pill fw-semibold"
+                        onClick={() => setEntregaStep(1)}
+                      >
+                        &larr; Cambiar modalidad
+                      </button>
+                    </div>
+
+                    {entregaForm.qrError && (
+                      <div className="alert alert-danger py-2 small mb-3">
+                        {entregaForm.qrError}
+                      </div>
+                    )}
+
+                    <div className="mb-3">
+                      <QRScannerAdulto
+                        onScanSuccess={handleEntregaQRScan}
+                        title={
+                          entregaForm.recibio_encargado
+                            ? '📷 Escaneo QR de Cédula (Retiro Subsidiario)'
+                            : '📷 Escaneo QR de Cédula (Adulto Responsable)'
+                        }
+                        subtitle={
+                          entregaForm.recibio_encargado
+                            ? 'Escanea el código QR del reverso de la cédula de quien realiza el retiro subsidiario.'
+                            : `Escanea el código QR del reverso de la cédula de ${entregaModalItem.adulto_nombre} (${entregaModalItem.adulto_rut}).`
+                        }
+                        demoRut={entregaForm.recibio_encargado ? '12345678-5' : entregaModalItem.adulto_rut}
+                        demoNombre={entregaForm.recibio_encargado ? (profile?.nombre || 'Encargado JJVV') : entregaModalItem.adulto_nombre}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="form-label fw-semibold small text-dark">
+                        Observaciones de la entrega {entregaForm.recibio_encargado ? '(Obligatorio en Retiro Subsidiario) *' : '(Opcional)'}
+                      </label>
+                      <textarea
+                        className="form-control"
+                        rows="2"
+                        placeholder={
+                          entregaForm.recibio_encargado
+                            ? 'Indica el motivo por el cual se realiza el retiro subsidiario...'
+                            : 'Observaciones adicionales de la entrega...'
+                        }
+                        value={entregaForm.observaciones}
+                        onChange={e => setEntregaForm(prev => ({ ...prev, observaciones: e.target.value }))}
+                        required={entregaForm.recibio_encargado}
+                      />
+                    </div>
                   </div>
 
-                  <div>
-                    <label className="form-label fw-semibold small text-dark">
-                      Observaciones {entregaForm.recibio_encargado ? '(Obligatorio) *' : '(Opcional)'}
-                    </label>
-                    <textarea
-                      className="form-control"
-                      rows="2"
-                      placeholder="Observaciones de la entrega..."
-                      value={entregaForm.observaciones}
-                      onChange={e => setEntregaForm(prev => ({ ...prev, observaciones: e.target.value }))}
-                      required={entregaForm.recibio_encargado}
-                    />
+                  <div className="modal-footer bg-light d-flex justify-content-between">
+                    <button
+                      type="button"
+                      className="btn btn-outline-secondary rounded-pill px-4"
+                      onClick={() => setEntregaStep(1)}
+                    >
+                      &larr; Volver
+                    </button>
+                    <button
+                      type="submit"
+                      className="btn btn-danger rounded-pill px-4 fw-bold"
+                      disabled={
+                        actionLoading ||
+                        !entregaForm.qrScanned ||
+                        (entregaForm.recibio_encargado && !entregaForm.observaciones.trim())
+                      }
+                    >
+                      {actionLoading ? 'Registrando Entrega...' : 'Confirmar Entrega de Regalo'}
+                    </button>
                   </div>
-                </div>
-                <div className="modal-footer bg-light">
-                  <button
-                    type="button"
-                    className="btn btn-outline-secondary"
-                    onClick={() => setEntregaModalItem(null)}
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn btn-primary fw-semibold"
-                    disabled={actionLoading || (entregaForm.recibio_encargado && !entregaForm.observaciones.trim())}
-                  >
-                    {actionLoading ? 'Registrando...' : 'Confirmar Entrega'}
-                  </button>
-                </div>
-              </form>
+                </form>
+              )}
             </div>
           </div>
         </div>

@@ -78,7 +78,7 @@ export default function Login() {
       <div className="d-flex bg-white rounded-4 shadow overflow-hidden" style={{ minHeight: '520px', maxWidth: '1000px', margin: '0 auto' }}>
         <div 
           className="d-none d-md-block col-6 position-relative" 
-          style={{ background: 'url(https://images.unsplash.com/photo-1543881473-b31c90dc146e?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80) center center/cover' }}
+          style={{ background: 'url(https://images.unsplash.com/photo-1513885535751-8b9238bd345a?auto=format&fit=crop&w=800&q=80) center center/cover' }}
         >
           <div className="position-absolute bottom-0 start-0 end-0 p-4 text-white" style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.85), transparent)' }}>
             <h2 className="fw-bold">Municipalidad San Joaquín</h2>

@@ -1,10 +1,33 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 export default function CustomNavbar() {
   const { session, profile, logout } = useAuth();
   const navigate = useNavigate();
+  const [darkMode, setDarkMode] = useState(() => {
+    return localStorage.getItem('theme_mode') === 'dark';
+  });
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const body = document.body;
+    if (darkMode) {
+      root.setAttribute('data-bs-theme', 'dark');
+      root.classList.add('dark-mode');
+      body.classList.add('dark-mode');
+      localStorage.setItem('theme_mode', 'dark');
+    } else {
+      root.setAttribute('data-bs-theme', 'light');
+      root.classList.remove('dark-mode');
+      body.classList.remove('dark-mode');
+      localStorage.setItem('theme_mode', 'light');
+    }
+  }, [darkMode]);
+
+  const toggleDarkMode = () => {
+    setDarkMode(prev => !prev);
+  };
 
   const handleLogout = async () => {
     await logout();
@@ -46,6 +69,14 @@ export default function CustomNavbar() {
           
           {/* Botones directos en móviles (reemplazan el menú de 3 rayitas) */}
           <div className="d-flex d-lg-none align-items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleDarkMode}
+              className="btn btn-outline-light rounded-pill px-2 py-1 btn-sm fw-semibold"
+              title={darkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+            >
+              {darkMode ? '☀️ Claro' : '🌙 Oscuro'}
+            </button>
             {session ? (
               <>
                 <Link to={getDashboardPath()} className="btn btn-outline-light rounded-pill px-2 py-1 btn-sm fw-bold">
@@ -67,6 +98,15 @@ export default function CustomNavbar() {
             <div className="navbar-nav align-items-center">
               <Link to="/" className="nav-link fw-medium text-white me-3">INICIO</Link>
               <a href="#nosotros" className="nav-link fw-medium text-white me-3">NOSOTROS</a>
+
+              <button
+                type="button"
+                onClick={toggleDarkMode}
+                className="btn btn-outline-light rounded-pill px-3 py-1 me-3 btn-sm fw-semibold"
+                title={darkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+              >
+                {darkMode ? '☀️ Modo Claro' : '🌙 Modo Oscuro'}
+              </button>
 
               {session ? (
                 <div className="d-flex align-items-center gap-2 mt-2 mt-lg-0">
